@@ -2,13 +2,13 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { database } from '@/lib/firebase';
-import { ref, onValue, push, serverTimestamp, set, query, orderByChild, limitToLast, get } from 'firebase/database';
+import { ref, onValue, push, serverTimestamp, set, query, orderByChild, limitToLast, get, update } from 'firebase/database';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { Bot, Loader2, SendHorizontal, User, ArrowLeft, MessageSquareText, Search, CircleUser, ShieldCheck, Terminal, LogOut, Radio, Send, Users } from 'lucide-react';
+import { Bot, Loader2, SendHorizontal, User, ArrowLeft, MessageSquareText, Search, CircleUser, ShieldCheck, Terminal, LogOut, Radio, Send, Users, Check, CheckCheck } from 'lucide-react';
 import { getAdminAISuggestions } from '@/ai/flows/admin-ai-suggestions';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useToast } from '@/hooks/use-toast';
@@ -20,9 +20,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Dialog
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 interface Message {
+  id: string;
   sender: 'user' | 'Eryx';
   text: string;
   timestamp: number;
+  readByAdmin: boolean;
+  readByUser: boolean;
 }
 
 interface ChatListItem {
@@ -33,14 +36,12 @@ interface ChatListItem {
     unreadCount: number;
 }
 
-type AdminStatus = 'active' | 'away' | 'busy';
+type AdminStatus = 'active' | 'away' | 'busy' | 'offline';
 
 const decodeEmail = (encodedEmail: string) => {
     try {
-        // First attempt to decode from Base64
         return atob(encodedEmail);
     } catch (e) {
-        // Fallback for older or non-encoded keys
         console.warn(`Could not decode email key: ${encodedEmail}`, e);
         return encodedEmail.replace(/_/g, '.');
     }
@@ -146,6 +147,23 @@ function AdminDashboard() {
         unsubscribeStatus();
     }
   }, [isAuthenticated, setChats]);
+  
+  const markMessagesAsRead = (userKey: string) => {
+    if (!chats || !userKey) return;
+    const userChat = chats[userKey];
+    if (!userChat || !userChat.messages) return;
+
+    const updates: { [key: string]: boolean } = {};
+    Object.entries(userChat.messages).forEach(([messageId, message]) => {
+      if (message.sender === 'user' && !message.readByAdmin) {
+        updates[`chats/${userKey}/messages/${messageId}/readByAdmin`] = true;
+      }
+    });
+
+    if (Object.keys(updates).length > 0) {
+      update(ref(database), updates);
+    }
+  };
 
   useEffect(() => {
     if (!isAuthenticated || !chats) {
@@ -158,18 +176,18 @@ function AdminDashboard() {
             const userChat = chats[userKey];
             let lastMessageText = 'No messages yet...';
             let lastMessageTimestamp: number | null = null;
+            let unreadCount = 0;
             
             if (userChat.messages) {
-                const messageKeys = Object.keys(userChat.messages);
-                if (messageKeys.length > 0) {
-                    const lastMessageKey = messageKeys[messageKeys.length - 1];
-                    const lastMessage = userChat.messages[lastMessageKey];
-                    // The last message might not have a server timestamp yet.
+                const messageEntries = Object.entries(userChat.messages);
+                if (messageEntries.length > 0) {
+                    const [lastMessageKey, lastMessage] = messageEntries[messageEntries.length - 1];
                     if (lastMessage.text && lastMessage.timestamp) {
                          lastMessageText = lastMessage.text;
                          lastMessageTimestamp = lastMessage.timestamp;
                     }
                 }
+                unreadCount = messageEntries.filter(([, msg]) => msg.sender === 'user' && !msg.readByAdmin).length;
             }
 
             return {
@@ -177,7 +195,7 @@ function AdminDashboard() {
                 email: decodeEmail(userKey),
                 lastMessage: lastMessageText,
                 lastMessageTimestamp,
-                unreadCount: 0, // Unread count logic can be added here
+                unreadCount,
             };
         });
         
@@ -192,8 +210,9 @@ function AdminDashboard() {
     if (selectedUserKey && chats && isMounted && isAuthenticated) {
       const chat = chats[selectedUserKey];
       if (chat && chat.messages) {
-        const messageList = Object.values(chat.messages).sort((a, b) => a.timestamp - b.timestamp);
+        const messageList = Object.entries(chat.messages).map(([id, msg]) => ({...msg, id})).sort((a, b) => a.timestamp - b.timestamp);
         setMessages(messageList);
+        markMessagesAsRead(selectedUserKey);
       } else {
         setMessages([]);
       }
@@ -221,13 +240,12 @@ function AdminDashboard() {
         sender: 'Eryx',
         text: `[BROADCAST] ${broadcastMessage}`,
         timestamp: serverTimestamp(),
+        readByAdmin: true,
+        readByUser: false,
     };
 
-    const updates: { [key: string]: typeof message } = {};
     for (const userKey in chats) {
         const newMessageRef = push(ref(database, `chats/${userKey}/messages`));
-        updates[newMessageRef.key!] = message;
-        // This is not efficient for large user bases, but it's okay for this demo
         await set(newMessageRef, message);
     }
 
@@ -240,6 +258,7 @@ function AdminDashboard() {
     setSelectedUserKey(userKey);
     setAiSuggestions([]);
     setReply('');
+    markMessagesAsRead(userKey);
   }
   
   const handleLogout = () => {
@@ -258,6 +277,8 @@ function AdminDashboard() {
       sender: 'Eryx',
       text: reply,
       timestamp: serverTimestamp(),
+      readByAdmin: true,
+      readByUser: false,
     });
     setReply('');
     setAiSuggestions([]);
@@ -367,10 +388,15 @@ function AdminDashboard() {
                         >
                             <div className="flex items-center gap-3">
                                 <Avatar className={cn(
-                                    'w-10 h-10 text-lg transition-all',
+                                    'w-10 h-10 text-lg transition-all relative',
                                     isSelected ? 'bg-accent text-accent-foreground ring-2 ring-accent/50 ring-offset-2 ring-offset-background' : 'bg-secondary'
                                 )}>
                                     <AvatarFallback>{emailInitial}</AvatarFallback>
+                                    {chat.unreadCount > 0 && (
+                                        <div className="absolute -top-1 -right-1 w-5 h-5 bg-destructive text-destructive-foreground rounded-full text-xs flex items-center justify-center font-bold">
+                                            {chat.unreadCount}
+                                        </div>
+                                    )}
                                 </Avatar>
                                 <div className="flex-1 overflow-hidden">
                                     <div className="flex items-center justify-between">
@@ -387,7 +413,8 @@ function AdminDashboard() {
                                     </div>
                                     <p className={cn(
                                         'text-sm truncate mt-0.5',
-                                        isSelected ? 'text-foreground/80' : 'text-muted-foreground'
+                                        isSelected ? 'text-foreground/80' : 'text-muted-foreground',
+                                        chat.unreadCount > 0 && !isSelected && 'font-bold text-foreground/90'
                                     )}>{chat.lastMessage}</p>
                                 </div>
                             </div>
@@ -410,6 +437,7 @@ function AdminDashboard() {
                     <SelectItem value="active">Active</SelectItem>
                     <SelectItem value="away">Away</SelectItem>
                     <SelectItem value="busy">Busy</SelectItem>
+                    <SelectItem value="offline">Offline</SelectItem>
                 </SelectContent>
             </Select>
         </footer>
@@ -430,15 +458,25 @@ function AdminDashboard() {
             </header>
             <ScrollArea className="flex-1 bg-background/95" viewportRef={scrollAreaViewportRef}>
               <div className="p-4 space-y-6">
-                {messages.map((msg, index) => (
-                  <div key={index} className={cn('flex items-end gap-3', msg.sender === 'user' ? 'justify-end' : 'justify-start')}>
+                {messages.map((msg) => (
+                  <div key={msg.id} className={cn('flex items-end gap-3', msg.sender === 'user' ? 'justify-end' : 'justify-start')}>
                     {msg.sender === 'Eryx' && <Avatar className="w-8 h-8"><AvatarFallback className="bg-secondary text-secondary-foreground text-sm">E</AvatarFallback></Avatar>}
-                    <div className={cn(
-                        'p-3 rounded-lg max-w-lg shadow-md', 
-                        msg.sender === 'user' ? 'bg-primary text-primary-foreground rounded-br-none' : 'bg-secondary text-secondary-foreground rounded-bl-none',
-                        'transition-all duration-300 ease-out animate-fade-in'
-                    )}>
-                      <p className="text-sm whitespace-pre-wrap">{msg.text}</p>
+                    <div className="flex flex-col gap-1 items-end">
+                      <div className={cn(
+                          'p-3 rounded-lg max-w-lg shadow-md', 
+                          msg.sender === 'user' ? 'bg-primary text-primary-foreground rounded-br-none' : 'bg-secondary text-secondary-foreground rounded-bl-none',
+                          'transition-all duration-300 ease-out animate-fade-in'
+                      )}>
+                        <p className="text-sm whitespace-pre-wrap">{msg.text}</p>
+                      </div>
+                      {msg.sender === 'Eryx' && (
+                        <div className="flex items-center gap-1">
+                          {msg.readByUser ? 
+                            <CheckCheck className="w-4 h-4 text-blue-400" /> : 
+                            <Check className="w-4 h-4 text-muted-foreground" />
+                          }
+                        </div>
+                      )}
                     </div>
                     {msg.sender === 'user' && <Avatar className="w-8 h-8"><AvatarFallback className="bg-accent text-accent-foreground text-sm">U</AvatarFallback></Avatar>}
                   </div>

@@ -3,22 +3,25 @@
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { database } from '@/lib/firebase';
-import { ref, onValue, push, serverTimestamp, set } from 'firebase/database';
+import { ref, onValue, push, serverTimestamp, set, update } from 'firebase/database';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { SendHorizontal, Wifi, WifiOff } from 'lucide-react';
+import { SendHorizontal, Check, CheckCheck } from 'lucide-react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 
 interface Message {
+  id: string;
   sender: 'user' | 'Eryx';
   text: string;
   timestamp: number;
+  readByAdmin: boolean;
+  readByUser: boolean;
 }
 
 interface AdminStatus {
-    status: 'active' | 'away' | 'busy';
+    status: 'active' | 'away' | 'busy' | 'offline';
     timestamp: number;
 }
 
@@ -37,7 +40,7 @@ export default function ChatPage() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState('');
   const [isMounted, setIsMounted] = useState(false);
-  const [adminStatus, setAdminStatus] = useState<AdminStatus['status']>('away');
+  const [adminStatus, setAdminStatus] = useState<AdminStatus['status']>('offline');
   const scrollAreaViewportRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -49,6 +52,20 @@ export default function ChatPage() {
       setEmail(storedEmail);
     }
   }, [router]);
+  
+  const markEryxMessagesAsRead = (emailKey: string, currentMessages: Message[]) => {
+      const updates: { [key: string]: boolean } = {};
+      currentMessages.forEach(message => {
+          if (message.sender === 'Eryx' && !message.readByUser) {
+              updates[`chats/${emailKey}/messages/${message.id}/readByUser`] = true;
+          }
+      });
+
+      if (Object.keys(updates).length > 0) {
+          update(ref(database), updates);
+      }
+  };
+
 
   useEffect(() => {
     if (!email || !isMounted) return;
@@ -59,14 +76,21 @@ export default function ChatPage() {
     const unsubscribeChat = onValue(chatRef, (snapshot) => {
       const data = snapshot.val();
       if (data) {
-        const messageList = Object.values(data) as Message[];
+        const messageList: Message[] = Object.entries(data).map(([id, msg]) => ({ ...(msg as Omit<Message, 'id'>), id }));
         messageList.sort((a, b) => a.timestamp - b.timestamp);
         setMessages(messageList);
+        
+        // Mark messages as read if the window is focused
+        if (document.hasFocus()) {
+          markEryxMessagesAsRead(emailKey, messageList);
+        }
       } else {
-        const welcomeMessage: Message = {
+        const welcomeMessage = {
           sender: 'Eryx',
           text: 'The Operator is listening...',
-          timestamp: Date.now()
+          timestamp: Date.now(),
+          readByAdmin: true,
+          readByUser: false
         };
         const messagesRef = ref(database, `chats/${emailKey}/messages`);
         const newMessageRef = push(messagesRef);
@@ -77,12 +101,24 @@ export default function ChatPage() {
     const adminStatusRef = ref(database, 'admin/status');
     const unsubscribeStatus = onValue(adminStatusRef, (snapshot) => {
         const data = snapshot.val();
-        setAdminStatus(data?.status || 'away');
+        setAdminStatus(data?.status || 'offline');
     });
+
+    // Add focus listener to mark messages as read
+    const handleFocus = () => {
+        setMessages(currentMessages => {
+            if (emailKey && currentMessages.length > 0) {
+                markEryxMessagesAsRead(emailKey, currentMessages);
+            }
+            return currentMessages;
+        });
+    };
+    window.addEventListener('focus', handleFocus);
 
     return () => {
         unsubscribeChat();
         unsubscribeStatus();
+        window.removeEventListener('focus', handleFocus);
     };
   }, [email, isMounted]);
   
@@ -105,6 +141,8 @@ export default function ChatPage() {
       sender: 'user',
       text: newMessage,
       timestamp: serverTimestamp(),
+      readByAdmin: false,
+      readByUser: false,
     });
 
     setNewMessage('');
@@ -114,6 +152,7 @@ export default function ChatPage() {
     active: { text: 'Online', color: 'text-green-400', glow: 'shadow-[0_0_10px_theme(colors.green.400)]' },
     away: { text: 'Away', color: 'text-yellow-400', glow: 'shadow-[0_0_10px_theme(colors.yellow.400)]' },
     busy: { text: 'Busy', color: 'text-red-400', glow: 'shadow-[0_0_10px_theme(colors.red.400)]' },
+    offline: { text: 'Offline', color: 'text-gray-500', glow: 'shadow-none' },
   }
   
   if (!isMounted || !email) {
@@ -136,9 +175,9 @@ export default function ChatPage() {
       </header>
       <ScrollArea className="flex-1" viewportRef={scrollAreaViewportRef}>
         <div className="p-4 space-y-6 max-w-4xl mx-auto">
-          {messages.map((msg, index) => (
+          {messages.map((msg) => (
             <div
-              key={index}
+              key={msg.id}
               className={cn(
                 'flex items-end gap-3 animate-fade-in',
                 msg.sender === 'user' ? 'justify-end' : 'justify-start'
@@ -149,20 +188,31 @@ export default function ChatPage() {
                   <AvatarFallback className="bg-accent/20 text-accent font-bold text-sm">E</AvatarFallback>
                 </Avatar>
               )}
-              <div
-                className={cn(
-                  'p-3 rounded-lg max-w-sm md:max-w-md lg:max-w-lg shadow-lg backdrop-blur-lg',
-                  msg.sender === 'user'
-                    ? 'bg-primary/50 border border-primary/30 text-primary-foreground rounded-br-none'
-                    : 'bg-secondary/50 border border-secondary/30 text-secondary-foreground rounded-bl-none'
-                )}
-              >
-                <p className="text-sm whitespace-pre-wrap font-code">{msg.text}</p>
+              <div className="flex flex-col gap-1 items-start">
+                  <div
+                    className={cn(
+                      'p-3 rounded-lg max-w-sm md:max-w-md lg:max-w-lg shadow-lg backdrop-blur-lg',
+                      msg.sender === 'user'
+                        ? 'bg-primary/50 border border-primary/30 text-primary-foreground rounded-br-none'
+                        : 'bg-secondary/50 border border-secondary/30 text-secondary-foreground rounded-bl-none'
+                    )}
+                  >
+                    <p className="text-sm whitespace-pre-wrap font-code">{msg.text}</p>
+                  </div>
               </div>
+              
               {msg.sender === 'user' && (
-                <Avatar className="w-8 h-8 border-2 border-primary/50">
-                  <AvatarFallback className="bg-primary/20 text-primary-foreground font-bold text-sm">U</AvatarFallback>
-                </Avatar>
+                <div className="flex flex-col gap-1 items-end">
+                    <Avatar className="w-8 h-8 border-2 border-primary/50">
+                      <AvatarFallback className="bg-primary/20 text-primary-foreground font-bold text-sm">U</AvatarFallback>
+                    </Avatar>
+                    <div className="flex items-center gap-1 text-muted-foreground">
+                        {msg.readByAdmin ? 
+                            <CheckCheck className="w-4 h-4 text-blue-400" /> : 
+                            <Check className="w-4 h-4" />
+                        }
+                    </div>
+                </div>
               )}
             </div>
           ))}
