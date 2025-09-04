@@ -7,15 +7,19 @@ import { ref, onValue, push, serverTimestamp, set } from 'firebase/database';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { SendHorizontal } from 'lucide-react';
+import { SendHorizontal, Wifi, WifiOff } from 'lucide-react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
-import Link from 'next/link';
 
 interface Message {
   sender: 'user' | 'Eryx';
   text: string;
   timestamp: number;
+}
+
+interface AdminStatus {
+    status: 'active' | 'away' | 'busy';
+    timestamp: number;
 }
 
 const encodeEmail = (email: string) => {
@@ -33,6 +37,7 @@ export default function ChatPage() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState('');
   const [isMounted, setIsMounted] = useState(false);
+  const [adminStatus, setAdminStatus] = useState<AdminStatus['status']>('away');
   const scrollAreaViewportRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -51,7 +56,7 @@ export default function ChatPage() {
     const emailKey = encodeEmail(email);
     const chatRef = ref(database, `chats/${emailKey}/messages`);
     
-    const unsubscribe = onValue(chatRef, (snapshot) => {
+    const unsubscribeChat = onValue(chatRef, (snapshot) => {
       const data = snapshot.val();
       if (data) {
         const messageList = Object.values(data) as Message[];
@@ -69,7 +74,16 @@ export default function ChatPage() {
       }
     });
 
-    return () => unsubscribe();
+    const adminStatusRef = ref(database, 'admin/status');
+    const unsubscribeStatus = onValue(adminStatusRef, (snapshot) => {
+        const data = snapshot.val();
+        setAdminStatus(data?.status || 'away');
+    });
+
+    return () => {
+        unsubscribeChat();
+        unsubscribeStatus();
+    };
   }, [email, isMounted]);
   
   useEffect(() => {
@@ -95,19 +109,30 @@ export default function ChatPage() {
 
     setNewMessage('');
   };
+
+  const statusConfig = {
+    active: { text: 'Online', color: 'text-green-400', glow: 'shadow-[0_0_10px_theme(colors.green.400)]' },
+    away: { text: 'Away', color: 'text-yellow-400', glow: 'shadow-[0_0_10px_theme(colors.yellow.400)]' },
+    busy: { text: 'Busy', color: 'text-red-400', glow: 'shadow-[0_0_10px_theme(colors.red.400)]' },
+  }
   
   if (!isMounted || !email) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-background">
+      <div className="flex items-center justify-center min-h-screen bg-background glowing-grid">
         <div className="w-8 h-8 border-4 border-dashed rounded-full animate-spin border-accent"></div>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col h-screen bg-background">
-      <header className="flex items-center justify-between p-4 border-b shrink-0 border-border/50">
-        <h1 className="text-xl font-headline font-bold text-accent">Eryx Interface</h1>
+    <div className="flex flex-col h-screen bg-background text-foreground glowing-grid">
+      <header className="flex items-center justify-between p-4 border-b shrink-0 border-accent/20 bg-background/50 backdrop-blur-sm">
+        <h1 className="text-xl font-headline font-bold text-accent tracking-widest">ERYX // INTERFACE</h1>
+        <div className="flex items-center gap-2 text-sm font-code">
+            <span className={cn('text-muted-foreground')}>Operator:</span> 
+            <span className={cn(statusConfig[adminStatus].color)}>{statusConfig[adminStatus].text}</span>
+            <div className={cn('w-2 h-2 rounded-full', statusConfig[adminStatus].color.replace('text-', 'bg-'), statusConfig[adminStatus].glow)}></div>
+        </div>
       </header>
       <ScrollArea className="flex-1" viewportRef={scrollAreaViewportRef}>
         <div className="p-4 space-y-6 max-w-4xl mx-auto">
@@ -115,41 +140,41 @@ export default function ChatPage() {
             <div
               key={index}
               className={cn(
-                'flex items-end gap-3',
+                'flex items-end gap-3 animate-fade-in',
                 msg.sender === 'user' ? 'justify-end' : 'justify-start'
               )}
             >
               {msg.sender === 'Eryx' && (
-                <Avatar className="w-8 h-8">
-                  <AvatarFallback className="bg-secondary text-secondary-foreground text-sm">E</AvatarFallback>
+                <Avatar className="w-8 h-8 border-2 border-accent/50">
+                  <AvatarFallback className="bg-accent/20 text-accent font-bold text-sm">E</AvatarFallback>
                 </Avatar>
               )}
               <div
                 className={cn(
-                  'p-3 rounded-lg max-w-sm md:max-w-md lg:max-w-lg shadow-md',
+                  'p-3 rounded-lg max-w-sm md:max-w-md lg:max-w-lg shadow-lg backdrop-blur-lg',
                   msg.sender === 'user'
-                    ? 'bg-primary text-primary-foreground rounded-br-none'
-                    : 'bg-secondary text-secondary-foreground rounded-bl-none'
+                    ? 'bg-primary/50 border border-primary/30 text-primary-foreground rounded-br-none'
+                    : 'bg-secondary/50 border border-secondary/30 text-secondary-foreground rounded-bl-none'
                 )}
               >
-                <p className="text-sm whitespace-pre-wrap">{msg.text}</p>
+                <p className="text-sm whitespace-pre-wrap font-code">{msg.text}</p>
               </div>
               {msg.sender === 'user' && (
-                <Avatar className="w-8 h-8">
-                  <AvatarFallback className="bg-accent text-accent-foreground text-sm">U</AvatarFallback>
+                <Avatar className="w-8 h-8 border-2 border-primary/50">
+                  <AvatarFallback className="bg-primary/20 text-primary-foreground font-bold text-sm">U</AvatarFallback>
                 </Avatar>
               )}
             </div>
           ))}
         </div>
       </ScrollArea>
-      <footer className="p-4 border-t shrink-0 border-border/50 bg-background/50 backdrop-blur-sm">
-        <form onSubmit={handleSendMessage} className="flex items-center gap-2 max-w-4xl mx-auto">
+      <footer className="p-4 border-t shrink-0 border-accent/20 bg-background/50 backdrop-blur-sm">
+        <form onSubmit={handleSendMessage} className="flex items-start gap-2 max-w-4xl mx-auto">
           <Textarea
             value={newMessage}
             onChange={(e) => setNewMessage(e.target.value)}
-            placeholder="Enter your query..."
-            className="flex-1 min-h-[40px] max-h-40 resize-none bg-secondary/30"
+            placeholder="> Enter your query..."
+            className="flex-1 min-h-[44px] max-h-40 resize-none bg-secondary/30 border-accent/30 focus:border-accent font-code text-base"
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
@@ -157,7 +182,7 @@ export default function ChatPage() {
               }
             }}
           />
-          <Button type="submit" size="icon" disabled={!newMessage.trim()} aria-label="Send Message">
+          <Button type="submit" size="lg" disabled={!newMessage.trim()} aria-label="Send Message" className="h-[44px]">
             <SendHorizontal />
           </Button>
         </form>

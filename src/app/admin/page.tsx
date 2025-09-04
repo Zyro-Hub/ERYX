@@ -8,7 +8,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { Bot, Loader2, SendHorizontal, User, ArrowLeft, MessageSquareText, Search, CircleUser, ShieldCheck, Terminal, LogOut } from 'lucide-react';
+import { Bot, Loader2, SendHorizontal, User, ArrowLeft, MessageSquareText, Search, CircleUser, ShieldCheck, Terminal, LogOut, Radio, Send, Users } from 'lucide-react';
 import { getAdminAISuggestions } from '@/ai/flows/admin-ai-suggestions';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useToast } from '@/hooks/use-toast';
@@ -16,6 +16,8 @@ import { useChatStore } from '@/hooks/use-chat-store';
 import { formatDistanceToNow } from 'date-fns';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 interface Message {
   sender: 'user' | 'Eryx';
@@ -30,6 +32,8 @@ interface ChatListItem {
     lastMessageTimestamp: number | null;
     unreadCount: number;
 }
+
+type AdminStatus = 'active' | 'away' | 'busy';
 
 const decodeEmail = (encodedEmail: string) => {
     try {
@@ -104,6 +108,9 @@ function AdminDashboard() {
   const [isMounted, setIsMounted] = useState(false);
   const [chatList, setChatList] = useState<ChatListItem[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
+  const [adminStatus, setAdminStatus] = useState<AdminStatus>('active');
+  const [broadcastMessage, setBroadcastMessage] = useState('');
+  const [isBroadcastDialogOpen, setIsBroadcastDialogOpen] = useState(false);
 
   const scrollAreaViewportRef = useRef<HTMLDivElement>(null);
   const isMobile = useIsMobile();
@@ -122,7 +129,19 @@ function AdminDashboard() {
     const unsubscribe = onValue(chatsRef, (snapshot) => {
       setChats(snapshot.val());
     });
-    return () => unsubscribe();
+
+    const adminStatusRef = ref(database, 'admin/status');
+    const unsubscribeStatus = onValue(adminStatusRef, (snapshot) => {
+        const data = snapshot.val();
+        if (data?.status) {
+            setAdminStatus(data.status);
+        }
+    });
+
+    return () => {
+        unsubscribe();
+        unsubscribeStatus();
+    }
   }, [isAuthenticated, setChats]);
 
   useEffect(() => {
@@ -182,6 +201,34 @@ function AdminDashboard() {
       scrollAreaViewportRef.current.scrollTo({ top: scrollAreaViewportRef.current.scrollHeight, behavior: 'smooth' });
     }
   }, [messages]);
+  
+  const handleAdminStatusChange = (status: AdminStatus) => {
+    const statusRef = ref(database, 'admin/status');
+    set(statusRef, { status, timestamp: serverTimestamp() });
+    setAdminStatus(status);
+  }
+
+  const handleBroadcast = async () => {
+    if (broadcastMessage.trim() === '' || !chats) return;
+
+    const message = {
+        sender: 'Eryx',
+        text: `[BROADCAST] ${broadcastMessage}`,
+        timestamp: serverTimestamp(),
+    };
+
+    const updates: { [key: string]: typeof message } = {};
+    for (const userKey in chats) {
+        const newMessageRef = push(ref(database, `chats/${userKey}/messages`));
+        updates[newMessageRef.key!] = message;
+        // This is not efficient for large user bases, but it's okay for this demo
+        await set(newMessageRef, message);
+    }
+
+    toast({ title: 'Broadcast Sent', description: 'Your message has been sent to all users.' });
+    setBroadcastMessage('');
+    setIsBroadcastDialogOpen(false);
+  }
 
   const handleSelectUser = (userKey: string) => {
     setSelectedUserKey(userKey);
@@ -259,14 +306,34 @@ function AdminDashboard() {
                 <h2 className="text-2xl font-bold flex items-center gap-3"><CircleUser className="text-accent"/> Operator Console</h2>
                 <Button variant="ghost" size="icon" onClick={handleLogout}><LogOut className="text-muted-foreground hover:text-accent"/></Button>
             </div>
-            <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input 
-                    placeholder="Search users..." 
-                    className="pl-9 bg-background/50 border-border/60 focus:bg-background/80"
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                />
+            <div className="flex gap-2">
+                <div className="relative flex-1">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input 
+                        placeholder="Search users..." 
+                        className="pl-9 bg-background/50 border-border/60 focus:bg-background/80"
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                    />
+                </div>
+                <Dialog open={isBroadcastDialogOpen} onOpenChange={setIsBroadcastDialogOpen}>
+                    <DialogTrigger asChild>
+                        <Button variant="outline" size="icon" className="shrink-0"><Users/></Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                        <DialogHeader><DialogTitle>Broadcast to All Users</DialogTitle></DialogHeader>
+                        <Textarea 
+                            placeholder="Your message..." 
+                            value={broadcastMessage}
+                            onChange={(e) => setBroadcastMessage(e.target.value)}
+                        />
+                        <DialogFooter>
+                            <Button onClick={handleBroadcast} disabled={!broadcastMessage.trim()}>
+                                <Send className="mr-2"/> Send Broadcast
+                            </Button>
+                        </DialogFooter>
+                    </DialogContent>
+                </Dialog>
             </div>
        </header>
        <ScrollArea className="flex-1">
@@ -323,6 +390,18 @@ function AdminDashboard() {
                 )}
             </nav>
         </ScrollArea>
+        <footer className="p-2 border-t border-border/50">
+            <Select onValueChange={handleAdminStatusChange} value={adminStatus}>
+                <SelectTrigger className="w-full bg-background/50">
+                    <SelectValue placeholder="Set your status..." />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value="active">Active</SelectItem>
+                    <SelectItem value="away">Away</SelectItem>
+                    <SelectItem value="busy">Busy</SelectItem>
+                </SelectContent>
+            </Select>
+        </footer>
     </aside>
   );
 

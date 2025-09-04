@@ -62,3 +62,28 @@
     @apply bg-background text-foreground;
   }
 }
+
+@layer utilities {
+  .glowing-grid {
+    position: relative;
+    overflow: hidden;
+  }
+  .glowing-grid::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    --grid-size: 50px;
+    --grid-color: hsl(var(--accent) / 0.1);
+    --glow-color: hsl(var(--accent) / 0.1);
+    background-image:
+      linear-gradient(var(--grid-color) 1px, transparent 1px),
+      linear-gradient(to right, var(--grid-color) 1px, transparent 1px);
+    background-size: var(--grid-size) var(--grid-size);
+    animation: pan-grid 60s linear infinite;
+  }
+  
+  @keyframes pan-grid {
+    0% { background-position: 0% 0%; }
+    100% { background-position: var(--grid-size) var(--grid-size); }
+  }
+}
