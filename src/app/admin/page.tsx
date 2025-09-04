@@ -346,9 +346,10 @@ function AdminDashboard() {
     <aside className={cn(
         "flex flex-col bg-secondary/20 backdrop-blur-xl border-r border-border/50",
         "w-full md:w-[320px] lg:w-[380px] shrink-0",
-        isMobile && selectedUserKey ? 'hidden' : 'h-full md:h-screen'
+        isMobile && selectedUserKey ? 'hidden' : 'h-full md:h-screen',
+        'overflow-y-auto'
     )}>
-       <header className="p-4 space-y-4 shrink-0 border-b border-border/50">
+       <header className="p-4 space-y-4 shrink-0 border-b border-border/50 sticky top-0 bg-secondary/20 backdrop-blur-xl z-10">
             <div className="flex items-center justify-between">
                 <h2 className="text-2xl font-bold flex items-center gap-3"><CircleUser className="text-accent"/> Operator Console</h2>
                 <div className="flex items-center gap-1">
@@ -466,7 +467,7 @@ function AdminDashboard() {
                 )}
             </nav>
         </ScrollArea>
-        <footer className="p-2 border-t border-border/50 text-center text-xs text-muted-foreground">
+        <footer className="p-2 border-t border-border/50 text-center text-xs text-muted-foreground sticky bottom-0 bg-secondary/20 backdrop-blur-xl">
             Status: <span className="font-semibold text-foreground">{adminStatus}</span>
         </footer>
     </aside>
@@ -474,7 +475,7 @@ function AdminDashboard() {
 
   const ChatPanel = (
      <main className={cn(
-        "flex-1 flex flex-col",
+        "flex-1 flex flex-col h-screen",
         isMobile && !selectedUserKey && 'hidden'
     )}>
         {selectedUserKey ? (
