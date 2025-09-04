@@ -8,7 +8,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { Bot, Loader2, SendHorizontal, User, ArrowLeft, MessageSquareText, Search, CircleUser, ShieldCheck, Terminal, LogOut, Radio, Send, Users, Check, CheckCheck, Trash2, Settings, EllipsisVertical } from 'lucide-react';
+import { Bot, Loader2, SendHorizontal, User, ArrowLeft, MessageSquareText, Search, CircleUser, ShieldCheck, Terminal, LogOut, Radio, Send, Users, Check, CheckCheck, Trash2, Settings, EllipsisVertical, Sparkles } from 'lucide-react';
 import { getAdminAISuggestions } from '@/ai/flows/admin-ai-suggestions';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useToast } from '@/hooks/use-toast';
@@ -536,23 +536,36 @@ function AdminDashboard() {
               </div>
             </ScrollArea>
             <footer className="p-4 border-t border-border/50 bg-background/50 backdrop-blur-sm shrink-0">
-              <div className="space-y-2">
+              <div className="space-y-3">
                 {(isAiLoading || aiSuggestions.length > 0) && (
-                    <div className="p-3 rounded-md border border-border/50">
-                        <h4 className="text-sm font-semibold mb-2 flex items-center"><Bot className="mr-2 h-4 w-4"/> AI Suggestions</h4>
-                        {isAiLoading && <div className="flex items-center text-sm text-muted-foreground"><Loader2 className="mr-2 h-4 w-4 animate-spin"/>Generating...</div>}
+                    <div className="p-3 rounded-lg border border-border/50 bg-background/50">
+                        <h4 className="text-sm font-semibold mb-2 flex items-center gap-2 text-accent"><Sparkles className="w-4 h-4"/> AI Suggestions</h4>
+                        {isAiLoading && <div className="flex items-center text-sm text-muted-foreground p-2"><Loader2 className="mr-2 h-4 w-4 animate-spin"/>Generating...</div>}
                         <div className="flex flex-wrap gap-2">
                         {aiSuggestions.map((s, i) => (
-                            <Button key={i} variant="outline" size="sm" onClick={() => setReply(s)}>{s}</Button>
+                            <Button key={i} variant="outline" size="sm" onClick={() => setReply(s)} className="bg-secondary/50 hover:bg-secondary">{s}</Button>
                         ))}
                         </div>
                     </div>
                 )}
-                <form onSubmit={handleReply} className="flex items-start gap-2">
-                    <Textarea value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Reply as Eryx..." className="flex-1 bg-background" />
-                    <div className="flex flex-col gap-2">
-                        <Button type="submit" disabled={!reply.trim()}><SendHorizontal className="mr-2 h-4 w-4" /> Reply</Button>
-                        <Button type="button" variant="secondary" onClick={handleGetSuggestions} disabled={isAiLoading || messages.filter(m=>m.sender==='user').length === 0}><Bot className="mr-2 h-4 w-4"/> Suggest</Button>
+                <form onSubmit={handleReply} className="relative">
+                    <Textarea 
+                        value={reply} 
+                        onChange={(e) => setReply(e.target.value)} 
+                        placeholder="Reply as Eryx..." 
+                        className="pr-28 min-h-[52px] bg-background/80 border-2 border-input focus:border-accent"
+                        maxLength={500}
+                    />
+                     <div className="absolute bottom-3 right-3 flex items-center gap-2">
+                        <Button type="button" variant="ghost" size="icon" onClick={handleGetSuggestions} disabled={isAiLoading || messages.filter(m=>m.sender==='user').length === 0} title="Get AI Suggestions">
+                           <Sparkles className="text-accent"/>
+                        </Button>
+                        <Button type="submit" disabled={!reply.trim()} title="Send Reply">
+                            <SendHorizontal />
+                        </Button>
+                    </div>
+                    <div className="absolute top-2 right-3 text-xs text-muted-foreground">
+                        {reply.length} / 500
                     </div>
                 </form>
               </div>
@@ -579,5 +592,3 @@ function AdminDashboard() {
 }
 
 export default AdminDashboard;
-
-    
