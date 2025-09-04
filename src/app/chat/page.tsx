@@ -166,7 +166,7 @@ export default function ChatPage() {
   return (
     <div className="flex flex-col h-screen bg-background text-foreground glowing-grid">
       <header className="flex items-center justify-between p-4 border-b shrink-0 border-accent/20 bg-background/50 backdrop-blur-sm">
-        <h1 className="text-xl font-headline font-bold text-accent tracking-widest">ERYX // INTERFACE</h1>
+        <h1 className="text-xl font-headline font-bold text-accent tracking-widest">ERYX - Admin</h1>
         <div className="flex items-center gap-2 text-sm font-code">
             <span className={cn('text-muted-foreground')}>Operator:</span> 
             <span className={cn(statusConfig[adminStatus].color)}>{statusConfig[adminStatus].text}</span>
