@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from 'react';
+import { cn } from '@/lib/utils';
 
 const WelcomeAnimation = ({ text, onFinished }: { text: string; onFinished: () => void }) => {
   const [displayedText, setDisplayedText] = useState('');
