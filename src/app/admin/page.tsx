@@ -8,7 +8,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { Bot, Loader2, SendHorizontal, User, ArrowLeft, MessageSquareText, Search, CircleUser, ShieldCheck, Terminal, LogOut, Radio, Send, Users, Check, CheckCheck, Trash2, Settings, EllipsisVertical, Sparkles } from 'lucide-react';
+import { Bot, Loader2, SendHorizontal, User, ArrowLeft, MessageSquareText, Search, CircleUser, ShieldCheck, Terminal, LogOut, Radio, Send, Users, Check, CheckCheck, Trash2, Settings, EllipsisVertical, Sparkles, Copy } from 'lucide-react';
 import { getAdminAISuggestions } from '@/ai/flows/admin-ai-suggestions';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useToast } from '@/hooks/use-toast';
@@ -118,6 +118,7 @@ function AdminDashboard() {
   const [adminStatus, setAdminStatus] = useState<AdminStatus>('offline');
   const [broadcastMessage, setBroadcastMessage] = useState('');
   const [isBroadcastDialogOpen, setIsBroadcastDialogOpen] = useState(false);
+  const [selectedMessageId, setSelectedMessageId] = useState<string | null>(null);
 
   const scrollAreaViewportRef = useRef<HTMLDivElement>(null);
   const isMobile = useIsMobile();
@@ -222,6 +223,7 @@ function AdminDashboard() {
     } else {
         setMessages([]);
     }
+    setSelectedMessageId(null);
   }, [selectedUserKey, chats, isMounted, isAuthenticated]);
 
   useEffect(() => {
@@ -324,6 +326,12 @@ function AdminDashboard() {
     } finally {
         setIsAiLoading(false);
     }
+  };
+  
+  const handleCopyMessage = (text: string) => {
+    navigator.clipboard.writeText(text);
+    toast({ title: "Copied!", description: "Message copied to clipboard." });
+    setSelectedMessageId(null);
   };
 
   const filteredChatList = chatList.filter(chat => 
@@ -509,9 +517,12 @@ function AdminDashboard() {
             <ScrollArea className="flex-1 bg-background/95" viewportRef={scrollAreaViewportRef}>
               <div className="p-4 space-y-6">
                 {messages.map((msg) => (
-                  <div key={msg.id} className={cn('flex items-end gap-3', msg.sender === 'user' ? 'justify-end' : 'justify-start')}>
+                  <div key={msg.id} className={cn('flex items-end gap-3 group relative', msg.sender === 'user' ? 'justify-end' : 'justify-start')}>
                     {msg.sender === 'Eryx' && <Avatar className="w-8 h-8"><AvatarFallback className="bg-secondary text-secondary-foreground text-sm">E</AvatarFallback></Avatar>}
-                    <div className="flex flex-col gap-1 items-end max-w-lg">
+                    <div 
+                      className="flex flex-col gap-1 items-end max-w-lg cursor-pointer"
+                      onClick={() => setSelectedMessageId(selectedMessageId === msg.id ? null : msg.id)}
+                    >
                       <div className={cn(
                           'p-3 rounded-lg shadow-md', 
                           msg.sender === 'user' ? 'bg-primary text-primary-foreground rounded-br-none' : 'bg-secondary text-secondary-foreground rounded-bl-none',
@@ -531,6 +542,19 @@ function AdminDashboard() {
                         </div>
                       )}
                     </div>
+                     {selectedMessageId === msg.id && (
+                        <Button
+                            size="icon"
+                            variant="ghost"
+                            className={cn(
+                                'absolute top-1/2 -translate-y-1/2 h-8 w-8 rounded-full bg-background/50 backdrop-blur-sm',
+                                msg.sender === 'user' ? 'left-0' : 'right-0'
+                            )}
+                            onClick={() => handleCopyMessage(msg.text)}
+                        >
+                            <Copy className="w-4 h-4 text-foreground" />
+                        </Button>
+                    )}
                     {msg.sender === 'user' && <Avatar className="w-8 h-8"><AvatarFallback className="bg-accent text-accent-foreground text-sm">U</AvatarFallback></Avatar>}
                   </div>
                 ))}

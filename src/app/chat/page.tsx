@@ -7,9 +7,10 @@ import { ref, onValue, push, serverTimestamp, set, update } from 'firebase/datab
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { SendHorizontal, Check, CheckCheck } from 'lucide-react';
+import { SendHorizontal, Check, CheckCheck, Copy } from 'lucide-react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
+import { useToast } from '@/hooks/use-toast';
 
 interface Message {
   id: string;
@@ -36,11 +37,13 @@ const encodeEmail = (email: string) => {
 
 export default function ChatPage() {
   const router = useRouter();
+  const { toast } = useToast();
   const [email, setEmail] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState('');
   const [isMounted, setIsMounted] = useState(false);
   const [adminStatus, setAdminStatus] = useState<AdminStatus['status']>('offline');
+  const [selectedMessageId, setSelectedMessageId] = useState<string | null>(null);
   const scrollAreaViewportRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -156,6 +159,12 @@ export default function ChatPage() {
     setNewMessage('');
   };
 
+  const handleCopyMessage = (text: string) => {
+    navigator.clipboard.writeText(text);
+    toast({ title: "Copied!", description: "Message copied to clipboard." });
+    setSelectedMessageId(null);
+  };
+
   const statusConfig = {
     active: { text: 'Online', color: 'text-green-400', glow: 'shadow-[0_0_10px_theme(colors.green.400)]' },
     away: { text: 'Away', color: 'text-yellow-400', glow: 'shadow-[0_0_10px_theme(colors.yellow.400)]' },
@@ -187,7 +196,7 @@ export default function ChatPage() {
             <div
               key={msg.id}
               className={cn(
-                'flex items-end gap-3 animate-fade-in',
+                'flex items-end gap-3 animate-fade-in group relative',
                 msg.sender === 'user' ? 'justify-end' : 'justify-start'
               )}
             >
@@ -196,7 +205,10 @@ export default function ChatPage() {
                   <AvatarFallback className="bg-accent/20 text-accent font-bold text-sm">E</AvatarFallback>
                 </Avatar>
               )}
-              <div className="flex flex-col gap-1 items-start">
+              <div 
+                className="flex flex-col gap-1 items-start cursor-pointer"
+                onClick={() => setSelectedMessageId(selectedMessageId === msg.id ? null : msg.id)}
+              >
                   <div
                     className={cn(
                       'p-3 rounded-lg max-w-sm md:max-w-md lg:max-w-lg shadow-lg backdrop-blur-lg',
@@ -209,6 +221,20 @@ export default function ChatPage() {
                   </div>
               </div>
               
+              {selectedMessageId === msg.id && (
+                  <Button
+                      size="icon"
+                      variant="ghost"
+                      className={cn(
+                          'absolute top-1/2 -translate-y-1/2 h-8 w-8 rounded-full bg-background/50 backdrop-blur-sm',
+                          msg.sender === 'user' ? 'left-0' : 'right-0'
+                      )}
+                      onClick={() => handleCopyMessage(msg.text)}
+                  >
+                      <Copy className="w-4 h-4 text-foreground" />
+                  </Button>
+              )}
+
               {msg.sender === 'user' && (
                 <div className="flex flex-col gap-1 items-end self-end">
                     <Avatar className="w-8 h-8 border-2 border-primary/50">
