@@ -64,6 +64,9 @@
 }
 
 @layer utilities {
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
   .glowing-grid {
     position: relative;
     overflow: hidden;

@@ -209,22 +209,22 @@ export default function ChatPage() {
                 className="flex flex-col gap-1 items-start cursor-pointer relative"
                 onClick={() => setSelectedMessageId(selectedMessageId === msg.id ? null : msg.id)}
               >
-                  {selectedMessageId === msg.id && (
-                      <Button
-                          size="icon"
-                          variant="ghost"
-                          className={cn(
-                              'absolute h-8 w-8 rounded-full bg-background/50 backdrop-blur-sm z-10',
-                               msg.sender === 'user' ? 'left-0 -top-4' : 'right-0 -top-4'
-                          )}
-                           onClick={(e) => {
-                              e.stopPropagation();
-                              handleCopyMessage(msg.text);
-                            }}
-                      >
-                          <Copy className="w-4 h-4 text-foreground" />
-                      </Button>
-                  )}
+                 {selectedMessageId === msg.id && (
+                  <Button
+                      size="icon"
+                      variant="ghost"
+                      className={cn(
+                          'absolute h-8 w-8 rounded-full bg-background/50 backdrop-blur-sm z-10',
+                          msg.sender === 'user' ? '-top-2 -left-2' : '-top-2 -right-2'
+                      )}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleCopyMessage(msg.text);
+                      }}
+                  >
+                      <Copy className="w-4 h-4 text-foreground" />
+                  </Button>
+                )}
                   <div
                     className={cn(
                       'p-3 rounded-lg max-w-sm md:max-w-md lg:max-w-lg shadow-lg backdrop-blur-lg',
@@ -254,7 +254,7 @@ export default function ChatPage() {
           ))}
         </div>
       </ScrollArea>
-      <footer className="pt-4 px-4 pb-safe-or-4 border-t shrink-0 border-accent/20 bg-background/50 backdrop-blur-sm z-10">
+      <footer className="px-4 py-2 border-t shrink-0 border-accent/20 bg-background/50 backdrop-blur-sm z-10 pb-safe">
         <form onSubmit={handleSendMessage} className="flex items-end gap-3 max-w-4xl mx-auto">
           <Textarea
             ref={textareaRef}
