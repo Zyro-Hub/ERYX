@@ -130,7 +130,9 @@ export default function ChatPage() {
   useEffect(() => {
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';
-      textareaRef.current.style.height = `${textareaRef.current.scrollHeight}px`;
+      const scrollHeight = textareaRef.current.scrollHeight;
+      const maxHeight = 160; // Corresponds to max-h-40
+      textareaRef.current.style.height = `${Math.min(scrollHeight, maxHeight)}px`;
     }
   }, [newMessage]);
 
@@ -171,7 +173,7 @@ export default function ChatPage() {
 
   return (
     <div className="flex flex-col h-screen bg-background text-foreground glowing-grid">
-      <header className="flex items-center justify-between p-4 border-b shrink-0 border-accent/20 bg-background/50 backdrop-blur-sm">
+      <header className="flex items-center justify-between p-4 border-b shrink-0 border-accent/20 bg-background/50 backdrop-blur-sm z-10">
         <h1 className="text-xl font-headline font-bold text-accent tracking-widest">ERYX - Admin</h1>
         <div className="flex items-center gap-2 text-sm font-code">
             <span className={cn('text-muted-foreground')}>Operator:</span> 
@@ -208,7 +210,7 @@ export default function ChatPage() {
               </div>
               
               {msg.sender === 'user' && (
-                <div className="flex flex-col gap-1 items-end">
+                <div className="flex flex-col gap-1 items-end self-end">
                     <Avatar className="w-8 h-8 border-2 border-primary/50">
                       <AvatarFallback className="bg-primary/20 text-primary-foreground font-bold text-sm">U</AvatarFallback>
                     </Avatar>
@@ -224,8 +226,8 @@ export default function ChatPage() {
           ))}
         </div>
       </ScrollArea>
-      <footer className="p-4 border-t shrink-0 border-accent/20 bg-background/50 backdrop-blur-sm">
-        <form onSubmit={handleSendMessage} className="flex items-end gap-2 max-w-4xl mx-auto">
+      <footer className="p-4 border-t shrink-0 border-accent/20 bg-background/50 backdrop-blur-sm z-10">
+        <form onSubmit={handleSendMessage} className="flex items-end gap-3 max-w-4xl mx-auto">
           <Textarea
             ref={textareaRef}
             value={newMessage}
