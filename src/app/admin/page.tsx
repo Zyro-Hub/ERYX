@@ -2,13 +2,13 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { database } from '@/lib/firebase';
-import { ref, onValue, push, serverTimestamp, set, query, orderByChild, limitToLast, get, update } from 'firebase/database';
+import { ref, onValue, push, serverTimestamp, set, query, orderByChild, limitToLast, get, update, remove } from 'firebase/database';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { Bot, Loader2, SendHorizontal, User, ArrowLeft, MessageSquareText, Search, CircleUser, ShieldCheck, Terminal, LogOut, Radio, Send, Users, Check, CheckCheck } from 'lucide-react';
+import { Bot, Loader2, SendHorizontal, User, ArrowLeft, MessageSquareText, Search, CircleUser, ShieldCheck, Terminal, LogOut, Radio, Send, Users, Check, CheckCheck, Trash2, Settings, EllipsisVertical } from 'lucide-react';
 import { getAdminAISuggestions } from '@/ai/flows/admin-ai-suggestions';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useToast } from '@/hooks/use-toast';
@@ -17,7 +17,10 @@ import { formatDistanceToNow } from 'date-fns';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuPortal, DropdownMenuSubContent } from '@/components/ui/dropdown-menu';
+
 
 interface Message {
   id: string;
@@ -42,7 +45,7 @@ const decodeEmail = (encodedEmail: string) => {
     try {
         return atob(encodedEmail);
     } catch (e) {
-        console.warn(`Could not decode email key: ${encodedEmail}`, e);
+        // Fallback for keys that are not base64 encoded
         return encodedEmail.replace(/_/g, '.');
     }
 }
@@ -112,7 +115,7 @@ function AdminDashboard() {
   const [isMounted, setIsMounted] = useState(false);
   const [chatList, setChatList] = useState<ChatListItem[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
-  const [adminStatus, setAdminStatus] = useState<AdminStatus>('active');
+  const [adminStatus, setAdminStatus] = useState<AdminStatus>('offline');
   const [broadcastMessage, setBroadcastMessage] = useState('');
   const [isBroadcastDialogOpen, setIsBroadcastDialogOpen] = useState(false);
 
@@ -233,6 +236,17 @@ function AdminDashboard() {
     setAdminStatus(status);
   }
 
+  const handleClearHistory = async (userKey: string | null) => {
+    if (!userKey) return;
+    try {
+      await remove(ref(database, `chats/${userKey}/messages`));
+      toast({ title: 'Chat History Cleared', description: `All messages for ${decodeEmail(userKey)} have been deleted.` });
+    } catch (error) {
+      console.error("Error clearing history: ", error);
+      toast({ variant: 'destructive', title: 'Error', description: 'Could not clear chat history.' });
+    }
+  };
+
   const handleBroadcast = async () => {
     if (broadcastMessage.trim() === '' || !chats) return;
 
@@ -264,6 +278,7 @@ function AdminDashboard() {
   const handleLogout = () => {
       sessionStorage.removeItem('eryx-admin-auth');
       setIsAuthenticated(false);
+      setSelectedUserKey(null);
   }
 
   const handleReply = (e: React.FormEvent) => {
@@ -336,36 +351,59 @@ function AdminDashboard() {
        <header className="p-4 space-y-4 shrink-0 border-b border-border/50">
             <div className="flex items-center justify-between">
                 <h2 className="text-2xl font-bold flex items-center gap-3"><CircleUser className="text-accent"/> Operator Console</h2>
-                <Button variant="ghost" size="icon" onClick={handleLogout}><LogOut className="text-muted-foreground hover:text-accent"/></Button>
-            </div>
-            <div className="flex gap-2">
-                <div className="relative flex-1">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input 
-                        placeholder="Search users..." 
-                        className="pl-9 bg-background/50 border-border/60 focus:bg-background/80"
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                    />
+                <div className="flex items-center gap-1">
+                   <Dialog open={isBroadcastDialogOpen} onOpenChange={setIsBroadcastDialogOpen}>
+                        <DialogTrigger asChild>
+                            <Button variant="ghost" size="icon" className="shrink-0"><Users/></Button>
+                        </DialogTrigger>
+                        <DialogContent>
+                            <DialogHeader><DialogTitle>Broadcast to All Users</DialogTitle></DialogHeader>
+                            <Textarea 
+                                placeholder="Your message..." 
+                                value={broadcastMessage}
+                                onChange={(e) => setBroadcastMessage(e.target.value)}
+                            />
+                            <DialogFooter>
+                                <Button onClick={handleBroadcast} disabled={!broadcastMessage.trim()}>
+                                    <Send className="mr-2"/> Send Broadcast
+                                </Button>
+                            </DialogFooter>
+                        </DialogContent>
+                    </Dialog>
+                     <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon"><EllipsisVertical /></Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                            <DropdownMenuLabel>Settings</DropdownMenuLabel>
+                            <DropdownMenuSub>
+                              <DropdownMenuSubTrigger>Set Status</DropdownMenuSubTrigger>
+                              <DropdownMenuPortal>
+                                <DropdownMenuSubContent>
+                                    <DropdownMenuItem onClick={() => handleAdminStatusChange('active')}>Active</DropdownMenuItem>
+                                    <DropdownMenuItem onClick={() => handleAdminStatusChange('away')}>Away</DropdownMenuItem>
+                                    <DropdownMenuItem onClick={() => handleAdminStatusChange('busy')}>Busy</DropdownMenuItem>
+                                    <DropdownMenuItem onClick={() => handleAdminStatusChange('offline')}>Offline</DropdownMenuItem>
+                                </DropdownMenuSubContent>
+                              </DropdownMenuPortal>
+                            </DropdownMenuSub>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem onClick={handleLogout} className="text-destructive">
+                                <LogOut className="mr-2 h-4 w-4" />
+                                <span>Logout</span>
+                            </DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
                 </div>
-                <Dialog open={isBroadcastDialogOpen} onOpenChange={setIsBroadcastDialogOpen}>
-                    <DialogTrigger asChild>
-                        <Button variant="outline" size="icon" className="shrink-0"><Users/></Button>
-                    </DialogTrigger>
-                    <DialogContent>
-                        <DialogHeader><DialogTitle>Broadcast to All Users</DialogTitle></DialogHeader>
-                        <Textarea 
-                            placeholder="Your message..." 
-                            value={broadcastMessage}
-                            onChange={(e) => setBroadcastMessage(e.target.value)}
-                        />
-                        <DialogFooter>
-                            <Button onClick={handleBroadcast} disabled={!broadcastMessage.trim()}>
-                                <Send className="mr-2"/> Send Broadcast
-                            </Button>
-                        </DialogFooter>
-                    </DialogContent>
-                </Dialog>
+            </div>
+            <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input 
+                    placeholder="Search users..." 
+                    className="pl-9 bg-background/50 border-border/60 focus:bg-background/80"
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                />
             </div>
        </header>
        <ScrollArea className="flex-1">
@@ -428,18 +466,8 @@ function AdminDashboard() {
                 )}
             </nav>
         </ScrollArea>
-        <footer className="p-2 border-t border-border/50">
-            <Select onValueChange={handleAdminStatusChange} value={adminStatus}>
-                <SelectTrigger className="w-full bg-background/50">
-                    <SelectValue placeholder="Set your status..." />
-                </SelectTrigger>
-                <SelectContent>
-                    <SelectItem value="active">Active</SelectItem>
-                    <SelectItem value="away">Away</SelectItem>
-                    <SelectItem value="busy">Busy</SelectItem>
-                    <SelectItem value="offline">Offline</SelectItem>
-                </SelectContent>
-            </Select>
+        <footer className="p-2 border-t border-border/50 text-center text-xs text-muted-foreground">
+            Status: <span className="font-semibold text-foreground">{adminStatus}</span>
         </footer>
     </aside>
   );
@@ -451,19 +479,40 @@ function AdminDashboard() {
     )}>
         {selectedUserKey ? (
           <>
-            <header className="p-4 border-b border-border/50 flex items-center shrink-0">
-                {isMobile && <Button variant="ghost" size="icon" className="mr-2" onClick={() => setSelectedUserKey(null)}><ArrowLeft/></Button>}
-                <Avatar className="w-8 h-8 mr-3"><AvatarFallback className="bg-accent text-accent-foreground text-sm">U</AvatarFallback></Avatar>
-                <h3 className="text-lg font-semibold truncate">{decodeEmail(selectedUserKey)}</h3>
+            <header className="p-4 border-b border-border/50 flex items-center justify-between shrink-0">
+                <div className="flex items-center gap-3">
+                    {isMobile && <Button variant="ghost" size="icon" className="mr-2" onClick={() => setSelectedUserKey(null)}><ArrowLeft/></Button>}
+                    <Avatar className="w-8 h-8"><AvatarFallback className="bg-accent text-accent-foreground text-sm">U</AvatarFallback></Avatar>
+                    <h3 className="text-lg font-semibold truncate">{decodeEmail(selectedUserKey)}</h3>
+                </div>
+                 <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                        <Button variant="destructive" size="icon">
+                            <Trash2 />
+                        </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                        <AlertDialogHeader>
+                            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                                This action cannot be undone. This will permanently delete all messages for this user.
+                            </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogAction onClick={() => handleClearHistory(selectedUserKey)}>Continue</AlertDialogAction>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
             </header>
             <ScrollArea className="flex-1 bg-background/95" viewportRef={scrollAreaViewportRef}>
               <div className="p-4 space-y-6">
                 {messages.map((msg) => (
                   <div key={msg.id} className={cn('flex items-end gap-3', msg.sender === 'user' ? 'justify-end' : 'justify-start')}>
                     {msg.sender === 'Eryx' && <Avatar className="w-8 h-8"><AvatarFallback className="bg-secondary text-secondary-foreground text-sm">E</AvatarFallback></Avatar>}
-                    <div className="flex flex-col gap-1 items-end">
+                    <div className="flex flex-col gap-1 items-end max-w-lg">
                       <div className={cn(
-                          'p-3 rounded-lg max-w-lg shadow-md', 
+                          'p-3 rounded-lg shadow-md', 
                           msg.sender === 'user' ? 'bg-primary text-primary-foreground rounded-br-none' : 'bg-secondary text-secondary-foreground rounded-bl-none',
                           'transition-all duration-300 ease-out animate-fade-in'
                       )}>
@@ -471,6 +520,9 @@ function AdminDashboard() {
                       </div>
                       {msg.sender === 'Eryx' && (
                         <div className="flex items-center gap-1">
+                            <span className="text-xs text-muted-foreground">
+                                {msg.readByUser ? 'Read' : 'Sent'}
+                            </span>
                           {msg.readByUser ? 
                             <CheckCheck className="w-4 h-4 text-blue-400" /> : 
                             <Check className="w-4 h-4 text-muted-foreground" />
@@ -527,3 +579,5 @@ function AdminDashboard() {
 }
 
 export default AdminDashboard;
+
+    
