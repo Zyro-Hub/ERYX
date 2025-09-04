@@ -37,8 +37,11 @@ type AdminStatus = 'active' | 'away' | 'busy';
 
 const decodeEmail = (encodedEmail: string) => {
     try {
+        // First attempt to decode from Base64
         return atob(encodedEmail);
     } catch (e) {
+        // Fallback for older or non-encoded keys
+        console.warn(`Could not decode email key: ${encodedEmail}`, e);
         return encodedEmail.replace(/_/g, '.');
     }
 }
@@ -150,20 +153,23 @@ function AdminDashboard() {
         return;
     }
 
-    const fetchChatListData = async () => {
-        const list: ChatListItem[] = await Promise.all(Object.keys(chats).map(async (userKey) => {
-            const messagesRef = ref(database, `chats/${userKey}/messages`);
-            const lastMessageQuery = query(messagesRef, orderByChild('timestamp'), limitToLast(1));
-            const snapshot = await get(lastMessageQuery);
-            const lastMessageData = snapshot.val();
-            
+    const processChatList = () => {
+        const list: ChatListItem[] = Object.keys(chats).map((userKey) => {
+            const userChat = chats[userKey];
             let lastMessageText = 'No messages yet...';
             let lastMessageTimestamp: number | null = null;
-            if (lastMessageData) {
-                const messageId = Object.keys(lastMessageData)[0];
-                const msg = lastMessageData[messageId] as Message;
-                lastMessageText = msg.text;
-                lastMessageTimestamp = msg.timestamp;
+            
+            if (userChat.messages) {
+                const messageKeys = Object.keys(userChat.messages);
+                if (messageKeys.length > 0) {
+                    const lastMessageKey = messageKeys[messageKeys.length - 1];
+                    const lastMessage = userChat.messages[lastMessageKey];
+                    // The last message might not have a server timestamp yet.
+                    if (lastMessage.text && lastMessage.timestamp) {
+                         lastMessageText = lastMessage.text;
+                         lastMessageTimestamp = lastMessage.timestamp;
+                    }
+                }
             }
 
             return {
@@ -173,13 +179,13 @@ function AdminDashboard() {
                 lastMessageTimestamp,
                 unreadCount: 0, // Unread count logic can be added here
             };
-        }));
+        });
         
         list.sort((a, b) => (b.lastMessageTimestamp || 0) - (a.lastMessageTimestamp || 0));
         setChatList(list);
     };
 
-    fetchChatListData();
+    processChatList();
   }, [chats, isAuthenticated]);
 
   useEffect(() => {
@@ -261,6 +267,11 @@ function AdminDashboard() {
     const lastUserMessage = [...messages].reverse().find(msg => msg.sender === 'user');
     if (!lastUserMessage) {
         toast({ variant: 'destructive', title: 'Error', description: 'No user message to generate suggestions for.' });
+        return;
+    }
+
+    if(lastUserMessage.text.startsWith('[BROADCAST]')){
+        toast({ variant: 'destructive', title: 'Error', description: 'Cannot get suggestions for a broadcast message.' });
         return;
     }
     
@@ -448,7 +459,7 @@ function AdminDashboard() {
                     </div>
                 )}
                 <form onSubmit={handleReply} className="flex items-start gap-2">
-                    <Textarea value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Reply as Eryx..." className="flex-1" />
+                    <Textarea value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Reply as Eryx..." className="flex-1 bg-background" />
                     <div className="flex flex-col gap-2">
                         <Button type="submit" disabled={!reply.trim()}><SendHorizontal className="mr-2 h-4 w-4" /> Reply</Button>
                         <Button type="button" variant="secondary" onClick={handleGetSuggestions} disabled={isAiLoading || messages.filter(m=>m.sender==='user').length === 0}><Bot className="mr-2 h-4 w-4"/> Suggest</Button>
