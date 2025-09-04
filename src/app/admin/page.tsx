@@ -8,7 +8,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { Bot, Loader2, SendHorizontal, User, ArrowLeft, MessageSquareText, Search } from 'lucide-react';
+import { Bot, Loader2, SendHorizontal, User, ArrowLeft, MessageSquareText, Search, CircleUser } from 'lucide-react';
 import { getAdminAISuggestions } from '@/ai/flows/admin-ai-suggestions';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useToast } from '@/hooks/use-toast';
@@ -171,17 +171,19 @@ export default function AdminDashboard() {
 
   const UserListPanel = (
     <aside className={cn(
-        "flex flex-col bg-secondary/30 backdrop-blur-sm",
-        "w-full md:w-[320px] lg:w-[350px] md:border-r md:border-border/50",
+        "flex flex-col bg-background/80 backdrop-blur-xl border-r border-border/50",
+        "w-full md:w-[320px] lg:w-[380px] shrink-0",
         isMobile && selectedUserKey ? 'hidden' : 'h-full md:h-screen'
     )}>
-       <header className="p-4 border-b border-border/50 shrink-0">
-            <h2 className="text-xl font-bold flex items-center gap-2"><MessageSquareText/> Active Chats</h2>
-            <div className="relative mt-4">
+       <header className="p-4 space-y-4 shrink-0 border-b border-border/50">
+            <div className="flex items-center justify-between">
+                <h2 className="text-2xl font-bold flex items-center gap-3"><CircleUser className="text-accent"/> Operator Console</h2>
+            </div>
+            <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input 
                     placeholder="Search users..." 
-                    className="pl-9 bg-background/50"
+                    className="pl-9 bg-secondary/40 border-border/60 focus:bg-secondary/60"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                 />
@@ -189,37 +191,53 @@ export default function AdminDashboard() {
        </header>
        <ScrollArea className="flex-1">
             <nav className="p-2 space-y-1">
-                {isMounted && filteredChatList.length > 0 ? filteredChatList.map(chat => (
-                    <button
-                        key={chat.userKey}
-                        onClick={() => handleSelectUser(chat.userKey)}
-                        className={cn(
-                            'w-full text-left p-3 rounded-lg transition-colors duration-200',
-                            'focus:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                            selectedUserKey === chat.userKey 
-                                ? 'bg-primary/90 text-primary-foreground shadow-lg' 
-                                : 'hover:bg-secondary/70'
-                        )}
-                    >
-                        <div className="flex items-center justify-between">
-                            <h3 className={cn(
-                                'font-semibold truncate',
-                                selectedUserKey === chat.userKey ? 'text-primary-foreground' : 'text-foreground'
-                            )}>{chat.email}</h3>
-                            {chat.lastMessageTimestamp && (
-                                <p className={cn(
-                                    'text-xs',
-                                    selectedUserKey === chat.userKey ? 'text-primary-foreground/70' : 'text-muted-foreground'
-                                )}>{formatDistanceToNow(new Date(chat.lastMessageTimestamp), { addSuffix: true })}</p>
+                {isMounted && filteredChatList.length > 0 ? filteredChatList.map(chat => {
+                    const emailInitial = chat.email?.[0]?.toUpperCase() || 'U';
+                    const isSelected = selectedUserKey === chat.userKey;
+                    
+                    return (
+                        <button
+                            key={chat.userKey}
+                            onClick={() => handleSelectUser(chat.userKey)}
+                            className={cn(
+                                'w-full text-left p-3 rounded-lg transition-all duration-300 ease-in-out',
+                                'focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+                                isSelected 
+                                    ? 'bg-gradient-to-r from-primary/50 to-accent/30 shadow-lg border-l-4 border-accent' 
+                                    : 'hover:bg-secondary/50 transform hover:scale-[1.02] active:scale-[1.01]',
                             )}
-                        </div>
-                        <p className={cn(
-                            'text-sm truncate mt-1',
-                            selectedUserKey === chat.userKey ? 'text-primary-foreground/80' : 'text-muted-foreground'
-                        )}>{chat.lastMessage}</p>
-                    </button>
-                )) : (
-                    <div className="p-4 text-center text-sm text-muted-foreground">
+                        >
+                            <div className="flex items-center gap-3">
+                                <Avatar className={cn(
+                                    'w-10 h-10 text-lg transition-all',
+                                    isSelected ? 'bg-accent text-accent-foreground' : 'bg-secondary'
+                                )}>
+                                    <AvatarFallback>{emailInitial}</AvatarFallback>
+                                </Avatar>
+                                <div className="flex-1 overflow-hidden">
+                                    <div className="flex items-center justify-between">
+                                        <h3 className={cn(
+                                            'font-semibold truncate',
+                                            isSelected ? 'text-foreground' : 'text-foreground/90'
+                                        )}>{chat.email}</h3>
+                                        {chat.lastMessageTimestamp && (
+                                            <p className={cn(
+                                                'text-xs shrink-0 ml-2',
+                                                isSelected ? 'text-foreground/70' : 'text-muted-foreground'
+                                            )}>{formatDistanceToNow(new Date(chat.lastMessageTimestamp), { addSuffix: true })}</p>
+                                        )}
+                                    </div>
+                                    <p className={cn(
+                                        'text-sm truncate mt-0.5',
+                                        isSelected ? 'text-foreground/80' : 'text-muted-foreground'
+                                    )}>{chat.lastMessage}</p>
+                                </div>
+                            </div>
+                        </button>
+                    )
+                }) : (
+                    <div className="p-8 text-center text-sm text-muted-foreground flex flex-col items-center gap-4">
+                        <MessageSquareText className="w-10 h-10" />
                         {isMounted ? (searchTerm ? 'No users found.' : 'No active chats.') : 'Loading chats...'}
                     </div>
                 )}
