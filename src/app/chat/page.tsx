@@ -42,6 +42,7 @@ export default function ChatPage() {
   const [isMounted, setIsMounted] = useState(false);
   const [adminStatus, setAdminStatus] = useState<AdminStatus['status']>('offline');
   const scrollAreaViewportRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     setIsMounted(true);
@@ -80,7 +81,6 @@ export default function ChatPage() {
         messageList.sort((a, b) => a.timestamp - b.timestamp);
         setMessages(messageList);
         
-        // Mark messages as read if the window is focused
         if (document.hasFocus()) {
           markEryxMessagesAsRead(emailKey, messageList);
         }
@@ -104,7 +104,6 @@ export default function ChatPage() {
         setAdminStatus(data?.status || 'offline');
     });
 
-    // Add focus listener to mark messages as read
     const handleFocus = () => {
         setMessages(currentMessages => {
             if (emailKey && currentMessages.length > 0) {
@@ -127,6 +126,13 @@ export default function ChatPage() {
       scrollAreaViewportRef.current.scrollTo({ top: scrollAreaViewportRef.current.scrollHeight, behavior: 'smooth' });
     }
   }, [messages]);
+
+  useEffect(() => {
+    if (textareaRef.current) {
+      textareaRef.current.style.height = 'auto';
+      textareaRef.current.style.height = `${textareaRef.current.scrollHeight}px`;
+    }
+  }, [newMessage]);
 
 
   const handleSendMessage = (e: React.FormEvent) => {
@@ -219,12 +225,14 @@ export default function ChatPage() {
         </div>
       </ScrollArea>
       <footer className="p-4 border-t shrink-0 border-accent/20 bg-background/50 backdrop-blur-sm">
-        <form onSubmit={handleSendMessage} className="flex items-start gap-2 max-w-4xl mx-auto">
+        <form onSubmit={handleSendMessage} className="flex items-end gap-2 max-w-4xl mx-auto">
           <Textarea
+            ref={textareaRef}
             value={newMessage}
             onChange={(e) => setNewMessage(e.target.value)}
             placeholder="> Enter your query..."
-            className="flex-1 min-h-[44px] max-h-40 resize-none bg-secondary/30 border-accent/30 focus:border-accent font-code text-base"
+            className="flex-1 max-h-40 resize-none bg-secondary/30 border-accent/30 focus:border-accent font-code text-base py-2.5"
+            rows={1}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
@@ -232,7 +240,7 @@ export default function ChatPage() {
               }
             }}
           />
-          <Button type="submit" size="lg" disabled={!newMessage.trim()} aria-label="Send Message" className="h-[44px]">
+          <Button type="submit" size="icon" disabled={!newMessage.trim()} aria-label="Send Message" className="h-10 w-10 shrink-0">
             <SendHorizontal />
           </Button>
         </form>
