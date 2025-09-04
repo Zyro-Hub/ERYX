@@ -11,19 +11,27 @@ const WelcomeAnimation = ({ text, onFinished }: { text: string; onFinished: () =
     if (displayedText.length < text.length) {
       timeoutId = setTimeout(() => {
         setDisplayedText(text.substring(0, displayedText.length + 1));
-      }, 70); // Typing speed
+      }, 50); // Typing speed
     } else {
-      setShowCursor(false);
-      timeoutId = setTimeout(onFinished, 700); // Wait a bit after finishing
+      setTimeout(() => setShowCursor(false), 500);
+      timeoutId = setTimeout(onFinished, 1200); // Wait a bit after finishing
     }
     return () => clearTimeout(timeoutId);
   }, [displayedText, text, onFinished]);
+  
+  const [flicker, setFlicker] = useState(true);
+  useEffect(()=> {
+      const flickerInterval = setInterval(()=> {
+          setFlicker(prev => !prev);
+      }, 150)
+      return () => clearInterval(flickerInterval);
+  },[])
 
   return (
-    <div className="flex items-center justify-center min-h-[60px]">
-        <h1 className="text-2xl md:text-4xl font-headline text-center font-medium text-foreground/80">
-        {displayedText}
-        {showCursor && <span className="inline-block h-8 w-1 ml-2 bg-accent animate-pulse" aria-hidden="true"></span>}
+    <div className="flex items-center justify-center min-h-[60px] font-code">
+        <h1 className="text-2xl md:text-3xl font-mono text-center font-medium text-accent/90">
+        {'>'} {displayedText}
+        {showCursor && <span className={cn("inline-block h-6 w-2 ml-1 bg-accent", flicker && "opacity-0")} aria-hidden="true"></span>}
         </h1>
     </div>
   );

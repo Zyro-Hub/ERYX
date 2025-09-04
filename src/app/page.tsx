@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import WelcomeAnimation from '@/components/welcome-animation';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Terminal } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 
@@ -52,25 +52,28 @@ export default function HomePage() {
       <div className="w-full max-w-md space-y-8">
         <div className="animate-fade-in" style={{ animationDelay: '0.2s' }}>
           <WelcomeAnimation
-            text="Welcome, Seeker. Enter your email to proceed."
+            text="Welcome, Seeker. Identify to proceed."
             onFinished={() => setShowForm(true)}
           />
         </div>
 
         {showForm && (
-          <Card className="border-0 bg-transparent shadow-none animate-fade-in" style={{ animationDelay: '0.5s' }}>
-            <CardContent>
+          <Card className="border-accent/20 bg-secondary/20 shadow-2xl shadow-accent/10 animate-fade-in" style={{ animationDelay: '0.5s' }}>
+            <CardContent className="pt-6">
               <form onSubmit={handleLogin} className="flex gap-2">
-                <Input
-                  type="email"
-                  placeholder="your.email@domain.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  className="text-base"
-                  aria-label="Email Address"
-                />
-                <Button type="submit" size="icon" aria-label="Proceed">
+                <div className="relative flex-1">
+                   <Terminal className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-accent/70" />
+                    <Input
+                      type="email"
+                      placeholder="your.email@domain.com"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      required
+                      className="text-base pl-10 bg-transparent"
+                      aria-label="Email Address"
+                    />
+                </div>
+                <Button type="submit" size="icon" aria-label="Proceed" className="bg-accent hover:bg-accent/90 text-accent-foreground">
                   <ArrowRight />
                 </Button>
               </form>

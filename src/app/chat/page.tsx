@@ -106,9 +106,8 @@ export default function ChatPage() {
 
   return (
     <div className="flex flex-col h-screen bg-background">
-      <header className="flex items-center justify-between p-4 border-b shrink-0">
+      <header className="flex items-center justify-between p-4 border-b shrink-0 border-border/50">
         <h1 className="text-xl font-headline font-bold text-accent">Eryx Interface</h1>
-        <Link href="/admin" className="text-sm text-muted-foreground hover:text-accent" target="_blank">Admin</Link>
       </header>
       <ScrollArea className="flex-1" viewportRef={scrollAreaViewportRef}>
         <div className="p-4 space-y-6 max-w-4xl mx-auto">
@@ -144,13 +143,13 @@ export default function ChatPage() {
           ))}
         </div>
       </ScrollArea>
-      <footer className="p-4 border-t shrink-0">
+      <footer className="p-4 border-t shrink-0 border-border/50 bg-background/50 backdrop-blur-sm">
         <form onSubmit={handleSendMessage} className="flex items-center gap-2 max-w-4xl mx-auto">
           <Textarea
             value={newMessage}
             onChange={(e) => setNewMessage(e.target.value)}
             placeholder="Enter your query..."
-            className="flex-1 min-h-[40px] max-h-40 resize-none"
+            className="flex-1 min-h-[40px] max-h-40 resize-none bg-secondary/30"
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
