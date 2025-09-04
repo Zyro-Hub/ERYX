@@ -517,12 +517,28 @@ function AdminDashboard() {
             <ScrollArea className="flex-1 bg-background/95" viewportRef={scrollAreaViewportRef}>
               <div className="p-4 space-y-6">
                 {messages.map((msg) => (
-                  <div key={msg.id} className={cn('flex items-end gap-3 group relative', msg.sender === 'user' ? 'justify-end' : 'justify-start')}>
+                  <div key={msg.id} className={cn('flex items-end gap-3 group', msg.sender === 'user' ? 'justify-end' : 'justify-start')}>
                     {msg.sender === 'Eryx' && <Avatar className="w-8 h-8"><AvatarFallback className="bg-secondary text-secondary-foreground text-sm">E</AvatarFallback></Avatar>}
                     <div 
-                      className="flex flex-col gap-1 items-end max-w-lg cursor-pointer"
+                      className="flex flex-col gap-1 items-end max-w-lg cursor-pointer relative"
                       onClick={() => setSelectedMessageId(selectedMessageId === msg.id ? null : msg.id)}
                     >
+                       {selectedMessageId === msg.id && (
+                        <Button
+                            size="icon"
+                            variant="ghost"
+                            className={cn(
+                                'absolute -top-4 h-8 w-8 rounded-full bg-background/50 backdrop-blur-sm z-10',
+                                msg.sender === 'user' ? 'left-0' : 'right-0'
+                            )}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleCopyMessage(msg.text);
+                            }}
+                        >
+                            <Copy className="w-4 h-4 text-foreground" />
+                        </Button>
+                      )}
                       <div className={cn(
                           'p-3 rounded-lg shadow-md', 
                           msg.sender === 'user' ? 'bg-primary text-primary-foreground rounded-br-none' : 'bg-secondary text-secondary-foreground rounded-bl-none',
@@ -542,19 +558,6 @@ function AdminDashboard() {
                         </div>
                       )}
                     </div>
-                     {selectedMessageId === msg.id && (
-                        <Button
-                            size="icon"
-                            variant="ghost"
-                            className={cn(
-                                'absolute top-1/2 -translate-y-1/2 h-8 w-8 rounded-full bg-background/50 backdrop-blur-sm',
-                                msg.sender === 'user' ? 'left-0' : 'right-0'
-                            )}
-                            onClick={() => handleCopyMessage(msg.text)}
-                        >
-                            <Copy className="w-4 h-4 text-foreground" />
-                        </Button>
-                    )}
                     {msg.sender === 'user' && <Avatar className="w-8 h-8"><AvatarFallback className="bg-accent text-accent-foreground text-sm">U</AvatarFallback></Avatar>}
                   </div>
                 ))}

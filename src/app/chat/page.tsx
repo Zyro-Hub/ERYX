@@ -196,7 +196,7 @@ export default function ChatPage() {
             <div
               key={msg.id}
               className={cn(
-                'flex items-end gap-3 animate-fade-in group relative',
+                'flex items-end gap-3 animate-fade-in group',
                 msg.sender === 'user' ? 'justify-end' : 'justify-start'
               )}
             >
@@ -206,9 +206,25 @@ export default function ChatPage() {
                 </Avatar>
               )}
               <div 
-                className="flex flex-col gap-1 items-start cursor-pointer"
+                className="flex flex-col gap-1 items-start cursor-pointer relative"
                 onClick={() => setSelectedMessageId(selectedMessageId === msg.id ? null : msg.id)}
               >
+                  {selectedMessageId === msg.id && (
+                      <Button
+                          size="icon"
+                          variant="ghost"
+                          className={cn(
+                              'absolute -top-4 h-8 w-8 rounded-full bg-background/50 backdrop-blur-sm z-10',
+                               msg.sender === 'user' ? 'left-0' : 'right-0'
+                          )}
+                           onClick={(e) => {
+                              e.stopPropagation();
+                              handleCopyMessage(msg.text);
+                            }}
+                      >
+                          <Copy className="w-4 h-4 text-foreground" />
+                      </Button>
+                  )}
                   <div
                     className={cn(
                       'p-3 rounded-lg max-w-sm md:max-w-md lg:max-w-lg shadow-lg backdrop-blur-lg',
@@ -221,20 +237,6 @@ export default function ChatPage() {
                   </div>
               </div>
               
-              {selectedMessageId === msg.id && (
-                  <Button
-                      size="icon"
-                      variant="ghost"
-                      className={cn(
-                          'absolute top-1/2 -translate-y-1/2 h-8 w-8 rounded-full bg-background/50 backdrop-blur-sm',
-                          msg.sender === 'user' ? 'left-0' : 'right-0'
-                      )}
-                      onClick={() => handleCopyMessage(msg.text)}
-                  >
-                      <Copy className="w-4 h-4 text-foreground" />
-                  </Button>
-              )}
-
               {msg.sender === 'user' && (
                 <div className="flex flex-col gap-1 items-end self-end">
                     <Avatar className="w-8 h-8 border-2 border-primary/50">
