@@ -215,7 +215,7 @@ export default function ChatPage() {
                       variant="ghost"
                       className={cn(
                           'absolute h-8 w-8 rounded-full bg-background/50 backdrop-blur-sm z-10',
-                          msg.sender === 'user' ? '-top-2 -left-2' : '-top-2 -right-2'
+                           msg.sender === 'user' ? '-top-2 -left-2' : '-top-2 -right-2'
                       )}
                       onClick={(e) => {
                         e.stopPropagation();
@@ -254,26 +254,29 @@ export default function ChatPage() {
           ))}
         </div>
       </ScrollArea>
-      <footer className="px-4 py-2 border-t shrink-0 border-accent/20 bg-background/50 backdrop-blur-sm z-10 pb-safe">
-        <form onSubmit={handleSendMessage} className="flex items-end gap-3 max-w-4xl mx-auto">
-          <Textarea
-            ref={textareaRef}
-            value={newMessage}
-            onChange={(e) => setNewMessage(e.target.value)}
-            placeholder="> Enter your query..."
-            className="flex-1 max-h-40 resize-none bg-secondary/30 border-accent/30 focus:border-accent font-code text-base py-2.5"
-            rows={1}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                handleSendMessage(e);
-              }
-            }}
-          />
-          <Button type="submit" size="icon" disabled={!newMessage.trim()} aria-label="Send Message" className="h-10 w-10 shrink-0">
-            <SendHorizontal />
-          </Button>
-        </form>
+      <footer className="shrink-0 border-t border-accent/20 bg-background/50 backdrop-blur-sm z-10">
+        <div className="max-w-4xl mx-auto p-2 sm:p-3 lg:p-4">
+            <form onSubmit={handleSendMessage} className="flex items-end gap-2">
+            <Textarea
+                ref={textareaRef}
+                value={newMessage}
+                onChange={(e) => setNewMessage(e.target.value)}
+                placeholder="> Enter your query..."
+                className="flex-1 max-h-40 resize-none bg-secondary/30 border-accent/30 focus:border-accent font-code text-base py-2.5 px-3"
+                rows={1}
+                onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    handleSendMessage(e);
+                }
+                }}
+            />
+            <Button type="submit" size="icon" disabled={!newMessage.trim()} aria-label="Send Message" className="h-10 w-10 shrink-0 bg-accent hover:bg-accent/90">
+                <SendHorizontal />
+            </Button>
+            </form>
+        </div>
+        <div className="pb-safe"></div>
       </footer>
     </div>
   );
