@@ -2,13 +2,13 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { database } from '@/lib/firebase';
-import { ref, onValue, push, serverTimestamp, set, query, orderByChild, limitToLast, get, update, remove } from 'firebase/database';
+import { ref, onValue, push, serverTimestamp, set, update, remove } from 'firebase/database';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { Bot, Loader2, SendHorizontal, User, ArrowLeft, MessageSquareText, Search, CircleUser, ShieldCheck, Terminal, LogOut, Radio, Send, Users, Check, CheckCheck, Trash2, Settings, EllipsisVertical, Sparkles, Copy } from 'lucide-react';
+import { Loader2, SendHorizontal, User, ArrowLeft, MessageSquareText, Search, CircleUser, ShieldCheck, Terminal, LogOut, Radio, Send, Users, Check, CheckCheck, Trash2, EllipsisVertical, Sparkles, Copy } from 'lucide-react';
 import { getAdminAISuggestions } from '@/ai/flows/admin-ai-suggestions';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useToast } from '@/hooks/use-toast';
@@ -18,7 +18,6 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuPortal, DropdownMenuSubContent } from '@/components/ui/dropdown-menu';
 
 
@@ -71,7 +70,7 @@ const AdminPasswordGate = ({ onAuthenticated }: { onAuthenticated: () => void })
     };
 
     return (
-        <div className="flex items-center justify-center min-h-screen bg-background text-foreground">
+        <div className="flex items-center justify-center min-h-screen bg-background text-foreground glowing-grid">
             <Card className="w-full max-w-sm bg-secondary/30 backdrop-blur-lg border-accent/20 animate-fade-in shadow-2xl shadow-accent/10">
                 <CardHeader>
                     <CardTitle className="flex items-center gap-3 text-2xl font-headline text-accent">
@@ -363,7 +362,7 @@ function AdminDashboard() {
                 <div className="flex items-center gap-1">
                    <Dialog open={isBroadcastDialogOpen} onOpenChange={setIsBroadcastDialogOpen}>
                         <DialogTrigger asChild>
-                            <Button variant="ghost" size="icon" className="shrink-0"><Users/></Button>
+                            <Button variant="ghost" size="icon" className="shrink-0" title="Broadcast Message"><Users/></Button>
                         </DialogTrigger>
                         <DialogContent>
                             <DialogHeader><DialogTitle>Broadcast to All Users</DialogTitle></DialogHeader>
@@ -496,7 +495,7 @@ function AdminDashboard() {
                 </div>
                  <AlertDialog>
                     <AlertDialogTrigger asChild>
-                        <Button variant="destructive" size="icon">
+                        <Button variant="destructive" size="icon" title="Clear Chat History">
                             <Trash2 />
                         </Button>
                     </AlertDialogTrigger>
@@ -517,10 +516,10 @@ function AdminDashboard() {
             <ScrollArea className="flex-1 bg-background/95" viewportRef={scrollAreaViewportRef}>
               <div className="p-4 space-y-6">
                 {messages.map((msg) => (
-                  <div key={msg.id} className={cn('flex items-end gap-3 group', msg.sender === 'user' ? 'justify-end' : 'justify-start')}>
+                  <div key={msg.id} className={cn('flex items-end gap-3 group', msg.sender === 'Eryx' ? 'justify-start' : 'justify-end')}>
                     {msg.sender === 'Eryx' && <Avatar className="w-8 h-8"><AvatarFallback className="bg-secondary text-secondary-foreground text-sm">E</AvatarFallback></Avatar>}
                     <div 
-                      className="flex flex-col gap-1 items-end max-w-lg cursor-pointer relative"
+                      className="flex flex-col gap-1 items-start max-w-lg cursor-pointer relative"
                       onClick={() => setSelectedMessageId(selectedMessageId === msg.id ? null : msg.id)}
                     >
                        {selectedMessageId === msg.id && (
@@ -529,7 +528,7 @@ function AdminDashboard() {
                             variant="ghost"
                             className={cn(
                                 'absolute -top-4 h-8 w-8 rounded-full bg-background/50 backdrop-blur-sm z-10',
-                                msg.sender === 'user' ? 'left-0' : 'right-0'
+                                msg.sender === 'user' ? '-top-4 -left-4' : '-top-4 -right-4'
                             )}
                             onClick={(e) => {
                               e.stopPropagation();
@@ -547,7 +546,7 @@ function AdminDashboard() {
                         <p className="text-sm whitespace-pre-wrap">{msg.text}</p>
                       </div>
                       {msg.sender === 'Eryx' && (
-                        <div className="flex items-center gap-1">
+                        <div className="flex items-center gap-1 self-start">
                             <span className="text-xs text-muted-foreground">
                                 {msg.readByUser ? 'Read' : 'Sent'}
                             </span>

@@ -91,7 +91,7 @@ export default function ChatPage() {
         const welcomeMessage = {
           sender: 'Eryx',
           text: 'The Operator is listening...',
-          timestamp: Date.now(),
+          timestamp: serverTimestamp(),
           readByAdmin: true,
           readByUser: false
         };
@@ -238,7 +238,7 @@ export default function ChatPage() {
               </div>
               
               {msg.sender === 'user' && (
-                <div className="flex flex-col gap-1 items-end self-end">
+                <div className="flex flex-col gap-1 items-center self-end">
                     <Avatar className="w-8 h-8 border-2 border-primary/50">
                       <AvatarFallback className="bg-primary/20 text-primary-foreground font-bold text-sm">U</AvatarFallback>
                     </Avatar>
