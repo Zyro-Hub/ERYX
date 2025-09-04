@@ -205,36 +205,36 @@ export default function ChatPage() {
                   <AvatarFallback className="bg-accent/20 text-accent font-bold text-sm">E</AvatarFallback>
                 </Avatar>
               )}
-              <div 
+              <div
                 className="flex flex-col gap-1 items-start cursor-pointer relative"
                 onClick={() => setSelectedMessageId(selectedMessageId === msg.id ? null : msg.id)}
               >
-                 {selectedMessageId === msg.id && (
+                {selectedMessageId === msg.id && (
                   <Button
-                      size="icon"
-                      variant="ghost"
-                      className={cn(
-                          'absolute h-8 w-8 rounded-full bg-background/50 backdrop-blur-sm z-10',
-                           msg.sender === 'user' ? '-top-2 -left-2' : '-top-2 -right-2'
-                      )}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleCopyMessage(msg.text);
-                      }}
+                    size="icon"
+                    variant="ghost"
+                    className={cn(
+                      'absolute h-8 w-8 rounded-full bg-background/50 backdrop-blur-sm z-10',
+                      msg.sender === 'user' ? '-top-4 -left-4' : '-top-4 -right-4'
+                    )}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleCopyMessage(msg.text);
+                    }}
                   >
-                      <Copy className="w-4 h-4 text-foreground" />
+                    <Copy className="w-4 h-4 text-foreground" />
                   </Button>
                 )}
-                  <div
-                    className={cn(
-                      'p-3 rounded-lg max-w-sm md:max-w-md lg:max-w-lg shadow-lg backdrop-blur-lg',
-                      msg.sender === 'user'
-                        ? 'bg-primary/50 border border-primary/30 text-primary-foreground rounded-br-none'
-                        : 'bg-secondary/50 border border-secondary/30 text-secondary-foreground rounded-bl-none'
-                    )}
-                  >
-                    <p className="text-sm whitespace-pre-wrap font-code">{msg.text}</p>
-                  </div>
+                <div
+                  className={cn(
+                    'p-3 rounded-lg max-w-sm md:max-w-md lg:max-w-lg shadow-lg backdrop-blur-lg',
+                    msg.sender === 'user'
+                      ? 'bg-primary/50 border border-primary/30 text-primary-foreground rounded-br-none'
+                      : 'bg-secondary/50 border border-secondary/30 text-secondary-foreground rounded-bl-none'
+                  )}
+                >
+                  <p className="text-sm whitespace-pre-wrap font-code">{msg.text}</p>
+                </div>
               </div>
               
               {msg.sender === 'user' && (
@@ -255,26 +255,26 @@ export default function ChatPage() {
         </div>
       </ScrollArea>
       <footer className="shrink-0 border-t border-accent/20 bg-background/50 backdrop-blur-sm z-10">
-        <div className="max-w-4xl mx-auto p-2 sm:p-3 lg:p-4">
-            <form onSubmit={handleSendMessage} className="flex items-end gap-2">
+        <div className="max-w-4xl mx-auto p-2 sm:p-3">
+          <form onSubmit={handleSendMessage} className="flex items-end gap-2">
             <Textarea
-                ref={textareaRef}
-                value={newMessage}
-                onChange={(e) => setNewMessage(e.target.value)}
-                placeholder="> Enter your query..."
-                className="flex-1 max-h-40 resize-none bg-secondary/30 border-accent/30 focus:border-accent font-code text-base py-2.5 px-3"
-                rows={1}
-                onKeyDown={(e) => {
+              ref={textareaRef}
+              value={newMessage}
+              onChange={(e) => setNewMessage(e.target.value)}
+              placeholder="> Enter your query..."
+              className="flex-1 max-h-40 resize-none bg-secondary/30 border-accent/30 focus:border-accent font-code text-base py-2.5 px-3"
+              rows={1}
+              onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    handleSendMessage(e);
+                  e.preventDefault();
+                  handleSendMessage(e);
                 }
-                }}
+              }}
             />
             <Button type="submit" size="icon" disabled={!newMessage.trim()} aria-label="Send Message" className="h-10 w-10 shrink-0 bg-accent hover:bg-accent/90">
-                <SendHorizontal />
+              <SendHorizontal />
             </Button>
-            </form>
+          </form>
         </div>
         <div className="pb-safe"></div>
       </footer>
