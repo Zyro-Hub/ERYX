@@ -2,16 +2,19 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { database } from '@/lib/firebase';
-import { ref, onValue, push, serverTimestamp, set } from 'firebase/database';
+import { ref, onValue, push, serverTimestamp, set, query, orderByChild, limitToLast, get } from 'firebase/database';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { Bot, Loader2, SendHorizontal, User, ArrowLeft } from 'lucide-react';
+import { Bot, Loader2, SendHorizontal, User, ArrowLeft, MessageSquareText, Search } from 'lucide-react';
 import { getAdminAISuggestions } from '@/ai/flows/admin-ai-suggestions';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useToast } from '@/hooks/use-toast';
+import { useChatStore } from '@/hooks/use-chat-store';
+import { formatDistanceToNow } from 'date-fns';
+import { Input } from '@/components/ui/input';
 
 interface Message {
   sender: 'user' | 'Eryx';
@@ -19,24 +22,34 @@ interface Message {
   timestamp: number;
 }
 
-type UserChats = Record<string, { messages: Record<string, Message> }>;
+interface ChatListItem {
+    userKey: string;
+    email: string;
+    lastMessage: string;
+    lastMessageTimestamp: number | null;
+    unreadCount: number;
+}
+
 
 const decodeEmail = (encodedEmail: string) => {
     try {
         return atob(encodedEmail);
     } catch (e) {
-        return "Invalid Email";
+        // Fallback for invalid base64
+        return encodedEmail.replace(/_/g, '.');
     }
 }
 
 export default function AdminDashboard() {
-  const [chats, setChats] = useState<UserChats | null>(null);
-  const [selectedUserKey, setSelectedUserKey] = useState<string | null>(null);
+  const { chats, setChats, selectedUserKey, setSelectedUserKey } = useChatStore();
   const [messages, setMessages] = useState<Message[]>([]);
   const [reply, setReply] = useState('');
   const [aiSuggestions, setAiSuggestions] = useState<string[]>([]);
   const [isAiLoading, setIsAiLoading] = useState(false);
   const [isMounted, setIsMounted] = useState(false);
+  const [chatList, setChatList] = useState<ChatListItem[]>([]);
+  const [searchTerm, setSearchTerm] = useState('');
+
   const scrollAreaViewportRef = useRef<HTMLDivElement>(null);
   const isMobile = useIsMobile();
   const { toast } = useToast();
@@ -48,7 +61,45 @@ export default function AdminDashboard() {
       setChats(snapshot.val());
     });
     return () => unsubscribe();
-  }, []);
+  }, [setChats]);
+
+  useEffect(() => {
+    if (!chats) {
+        setChatList([]);
+        return;
+    }
+
+    const fetchChatListData = async () => {
+        const list: ChatListItem[] = await Promise.all(Object.keys(chats).map(async (userKey) => {
+            const messagesRef = ref(database, `chats/${userKey}/messages`);
+            const lastMessageQuery = query(messagesRef, orderByChild('timestamp'), limitToLast(1));
+            const snapshot = await get(lastMessageQuery);
+            const lastMessageData = snapshot.val();
+            
+            let lastMessageText = 'No messages yet...';
+            let lastMessageTimestamp: number | null = null;
+            if (lastMessageData) {
+                const messageId = Object.keys(lastMessageData)[0];
+                const msg = lastMessageData[messageId] as Message;
+                lastMessageText = msg.text;
+                lastMessageTimestamp = msg.timestamp;
+            }
+
+            return {
+                userKey,
+                email: decodeEmail(userKey),
+                lastMessage: lastMessageText,
+                lastMessageTimestamp,
+                unreadCount: 0, // Unread count logic can be added here
+            };
+        }));
+        
+        list.sort((a, b) => (b.lastMessageTimestamp || 0) - (a.lastMessageTimestamp || 0));
+        setChatList(list);
+    };
+
+    fetchChatListData();
+  }, [chats]);
 
   useEffect(() => {
     if (selectedUserKey && chats && isMounted) {
@@ -114,34 +165,65 @@ export default function AdminDashboard() {
     }
   };
 
-  const userList = chats ? Object.keys(chats) : [];
+  const filteredChatList = chatList.filter(chat => 
+    chat.email.toLowerCase().includes(searchTerm.toLowerCase())
+  );
 
   const UserListPanel = (
     <aside className={cn(
-        "flex flex-col border-b md:border-b-0 md:border-r",
-        "w-full md:w-1/4 md:min-w-[250px] md:max-w-[350px]",
-        isMobile && selectedUserKey && 'hidden'
+        "flex flex-col bg-secondary/30 backdrop-blur-sm",
+        "w-full md:w-[320px] lg:w-[350px] md:border-r md:border-border/50",
+        isMobile && selectedUserKey ? 'hidden' : 'h-full md:h-screen'
     )}>
-       <header className="p-4 border-b">
-          <h2 className="text-xl font-bold">Active Users</h2>
-        </header>
-        <ScrollArea className="flex-1">
-          <nav className="p-2 space-y-1">
-            {isMounted && userList.length > 0 ? userList.map(userKey => (
-              <Button
-                key={userKey}
-                variant="ghost"
-                onClick={() => handleSelectUser(userKey)}
-                className={cn(
-                  'w-full justify-start',
-                  selectedUserKey === userKey && 'bg-accent text-accent-foreground'
+       <header className="p-4 border-b border-border/50 shrink-0">
+            <h2 className="text-xl font-bold flex items-center gap-2"><MessageSquareText/> Active Chats</h2>
+            <div className="relative mt-4">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input 
+                    placeholder="Search users..." 
+                    className="pl-9 bg-background/50"
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                />
+            </div>
+       </header>
+       <ScrollArea className="flex-1">
+            <nav className="p-2 space-y-1">
+                {isMounted && filteredChatList.length > 0 ? filteredChatList.map(chat => (
+                    <button
+                        key={chat.userKey}
+                        onClick={() => handleSelectUser(chat.userKey)}
+                        className={cn(
+                            'w-full text-left p-3 rounded-lg transition-colors duration-200',
+                            'focus:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                            selectedUserKey === chat.userKey 
+                                ? 'bg-primary/90 text-primary-foreground shadow-lg' 
+                                : 'hover:bg-secondary/70'
+                        )}
+                    >
+                        <div className="flex items-center justify-between">
+                            <h3 className={cn(
+                                'font-semibold truncate',
+                                selectedUserKey === chat.userKey ? 'text-primary-foreground' : 'text-foreground'
+                            )}>{chat.email}</h3>
+                            {chat.lastMessageTimestamp && (
+                                <p className={cn(
+                                    'text-xs',
+                                    selectedUserKey === chat.userKey ? 'text-primary-foreground/70' : 'text-muted-foreground'
+                                )}>{formatDistanceToNow(new Date(chat.lastMessageTimestamp), { addSuffix: true })}</p>
+                            )}
+                        </div>
+                        <p className={cn(
+                            'text-sm truncate mt-1',
+                            selectedUserKey === chat.userKey ? 'text-primary-foreground/80' : 'text-muted-foreground'
+                        )}>{chat.lastMessage}</p>
+                    </button>
+                )) : (
+                    <div className="p-4 text-center text-sm text-muted-foreground">
+                        {isMounted ? (searchTerm ? 'No users found.' : 'No active chats.') : 'Loading chats...'}
+                    </div>
                 )}
-              >
-                <User className="mr-2 h-4 w-4" />
-                <span className="truncate">{decodeEmail(userKey)}</span>
-              </Button>
-            )) : <p className="p-4 text-sm text-muted-foreground">{isMounted ? 'No active users.' : 'Loading users...'}</p>}
-          </nav>
+            </nav>
         </ScrollArea>
     </aside>
   );
@@ -153,8 +235,9 @@ export default function AdminDashboard() {
     )}>
         {selectedUserKey ? (
           <>
-            <header className="p-4 border-b flex items-center shrink-0">
+            <header className="p-4 border-b border-border/50 flex items-center shrink-0">
                 {isMobile && <Button variant="ghost" size="icon" className="mr-2" onClick={() => setSelectedUserKey(null)}><ArrowLeft/></Button>}
+                <Avatar className="w-8 h-8 mr-3"><AvatarFallback className="bg-accent text-accent-foreground text-sm">U</AvatarFallback></Avatar>
                 <h3 className="text-lg font-semibold truncate">{decodeEmail(selectedUserKey)}</h3>
             </header>
             <ScrollArea className="flex-1" viewportRef={scrollAreaViewportRef}>
@@ -162,7 +245,11 @@ export default function AdminDashboard() {
                 {messages.map((msg, index) => (
                   <div key={index} className={cn('flex items-end gap-3', msg.sender === 'user' ? 'justify-end' : 'justify-start')}>
                     {msg.sender === 'Eryx' && <Avatar className="w-8 h-8"><AvatarFallback className="bg-secondary text-secondary-foreground text-sm">E</AvatarFallback></Avatar>}
-                    <div className={cn('p-3 rounded-lg max-w-lg shadow-md', msg.sender === 'user' ? 'bg-primary text-primary-foreground' : 'bg-secondary text-secondary-foreground')}>
+                    <div className={cn(
+                        'p-3 rounded-lg max-w-lg shadow-md', 
+                        msg.sender === 'user' ? 'bg-primary text-primary-foreground rounded-br-none' : 'bg-secondary text-secondary-foreground rounded-bl-none',
+                        'transition-all duration-300 ease-out animate-fade-in'
+                    )}>
                       <p className="text-sm whitespace-pre-wrap">{msg.text}</p>
                     </div>
                     {msg.sender === 'user' && <Avatar className="w-8 h-8"><AvatarFallback className="bg-accent text-accent-foreground text-sm">U</AvatarFallback></Avatar>}
@@ -170,10 +257,10 @@ export default function AdminDashboard() {
                 ))}
               </div>
             </ScrollArea>
-            <footer className="p-4 border-t bg-background/50 backdrop-blur-sm shrink-0">
+            <footer className="p-4 border-t border-border/50 bg-background/50 backdrop-blur-sm shrink-0">
               <div className="space-y-2">
                 {(isAiLoading || aiSuggestions.length > 0) && (
-                    <div className="p-3 rounded-md border">
+                    <div className="p-3 rounded-md border border-border/50">
                         <h4 className="text-sm font-semibold mb-2 flex items-center"><Bot className="mr-2 h-4 w-4"/> AI Suggestions</h4>
                         {isAiLoading && <div className="flex items-center text-sm text-muted-foreground"><Loader2 className="mr-2 h-4 w-4 animate-spin"/>Generating...</div>}
                         <div className="flex flex-wrap gap-2">
@@ -187,7 +274,7 @@ export default function AdminDashboard() {
                     <Textarea value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Reply as Eryx..." className="flex-1" />
                     <div className="flex flex-col gap-2">
                         <Button type="submit" disabled={!reply.trim()}><SendHorizontal className="mr-2 h-4 w-4" /> Reply</Button>
-                        <Button type="button" variant="secondary" onClick={handleGetSuggestions} disabled={isAiLoading || messages.filter(m=>m.sender==='user').length === 0}><Bot className="mr-2 h-4 w-4"/> Get Suggestions</Button>
+                        <Button type="button" variant="secondary" onClick={handleGetSuggestions} disabled={isAiLoading || messages.filter(m=>m.sender==='user').length === 0}><Bot className="mr-2 h-4 w-4"/> Suggest</Button>
                     </div>
                 </form>
               </div>
@@ -195,7 +282,11 @@ export default function AdminDashboard() {
           </>
         ) : (
           <div className="hidden md:flex flex-1 items-center justify-center">
-            <p className="text-muted-foreground">Select a user to view their chat.</p>
+             <div className="text-center text-muted-foreground">
+                <MessageSquareText className="mx-auto h-12 w-12" />
+                <h2 className="mt-2 text-lg font-medium">Select a chat</h2>
+                <p className="mt-1 text-sm">Choose a conversation from the left panel to start chatting.</p>
+            </div>
           </div>
         )}
       </main>
