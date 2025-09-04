@@ -8,8 +8,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { Loader2, SendHorizontal, User, ArrowLeft, MessageSquareText, Search, CircleUser, ShieldCheck, Terminal, LogOut, Radio, Send, Users, Check, CheckCheck, Trash2, EllipsisVertical, Sparkles, Copy } from 'lucide-react';
-import { getAdminAISuggestions } from '@/ai/flows/admin-ai-suggestions';
+import { Loader2, SendHorizontal, User, ArrowLeft, MessageSquareText, Search, CircleUser, ShieldCheck, Terminal, LogOut, Radio, Send, Users, Check, CheckCheck, Trash2, EllipsisVertical, Sparkles, Copy, Wand2 } from 'lucide-react';
+import { enhanceAdminReply } from '@/ai/flows/enhance-admin-reply';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useToast } from '@/hooks/use-toast';
 import { useChatStore } from '@/hooks/use-chat-store';
@@ -109,7 +109,6 @@ function AdminDashboard() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [reply, setReply] = useState('');
-  const [aiSuggestions, setAiSuggestions] = useState<string[]>([]);
   const [isAiLoading, setIsAiLoading] = useState(false);
   const [isMounted, setIsMounted] = useState(false);
   const [chatList, setChatList] = useState<ChatListItem[]>([]);
@@ -271,7 +270,6 @@ function AdminDashboard() {
 
   const handleSelectUser = (userKey: string) => {
     setSelectedUserKey(userKey);
-    setAiSuggestions([]);
     setReply('');
     markMessagesAsRead(userKey);
   }
@@ -297,33 +295,25 @@ function AdminDashboard() {
       readByUser: false,
     });
     setReply('');
-    setAiSuggestions([]);
   };
-
-  const handleGetSuggestions = async () => {
-    const lastUserMessage = [...messages].reverse().find(msg => msg.sender === 'user');
-    if (!lastUserMessage) {
-        toast({ variant: 'destructive', title: 'Error', description: 'No user message to generate suggestions for.' });
-        return;
-    }
-
-    if(lastUserMessage.text.startsWith('[BROADCAST]')){
-        toast({ variant: 'destructive', title: 'Error', description: 'Cannot get suggestions for a broadcast message.' });
-        return;
+  
+  const handleEnhanceReply = async () => {
+    if (!reply.trim()) {
+      toast({ variant: 'destructive', title: 'Error', description: 'There is no text to enhance.' });
+      return;
     }
     
     setIsAiLoading(true);
-    setAiSuggestions([]);
     try {
-        const result = await getAdminAISuggestions({ query: lastUserMessage.text });
-        if (result && result.suggestions) {
-            setAiSuggestions(result.suggestions);
-        }
+      const result = await enhanceAdminReply({ draft: reply });
+      if (result && result.enhancedReply) {
+        setReply(result.enhancedReply);
+      }
     } catch (error) {
-        console.error("AI suggestion error:", error);
-        toast({ variant: 'destructive', title: 'AI Error', description: 'Failed to get AI suggestions.' });
+      console.error("AI enhancement error:", error);
+      toast({ variant: 'destructive', title: 'AI Error', description: 'Failed to enhance the reply.' });
     } finally {
-        setIsAiLoading(false);
+      setIsAiLoading(false);
     }
   };
   
@@ -519,7 +509,7 @@ function AdminDashboard() {
                   <div key={msg.id} className={cn('flex items-end gap-3 group', msg.sender === 'Eryx' ? 'justify-start' : 'justify-end')}>
                     {msg.sender === 'Eryx' && <Avatar className="w-8 h-8"><AvatarFallback className="bg-secondary text-secondary-foreground text-sm">E</AvatarFallback></Avatar>}
                     <div 
-                      className="flex flex-col gap-1 items-start max-w-lg cursor-pointer relative"
+                      className="flex flex-col gap-1 max-w-lg relative"
                       onClick={() => setSelectedMessageId(selectedMessageId === msg.id ? null : msg.id)}
                     >
                        {selectedMessageId === msg.id && (
@@ -528,7 +518,7 @@ function AdminDashboard() {
                             variant="ghost"
                             className={cn(
                                 'absolute -top-4 h-8 w-8 rounded-full bg-background/50 backdrop-blur-sm z-10',
-                                msg.sender === 'user' ? '-top-4 -left-4' : '-top-4 -right-4'
+                                msg.sender === 'user' ? 'top-[-16px] left-[-16px]' : 'top-[-16px] right-[-16px]'
                             )}
                             onClick={(e) => {
                               e.stopPropagation();
@@ -539,7 +529,7 @@ function AdminDashboard() {
                         </Button>
                       )}
                       <div className={cn(
-                          'p-3 rounded-lg shadow-md', 
+                          'p-3 rounded-lg shadow-md cursor-pointer', 
                           msg.sender === 'user' ? 'bg-primary text-primary-foreground rounded-br-none' : 'bg-secondary text-secondary-foreground rounded-bl-none',
                           'transition-all duration-300 ease-out animate-fade-in'
                       )}>
@@ -564,17 +554,6 @@ function AdminDashboard() {
             </ScrollArea>
             <footer className="p-4 border-t border-border/50 bg-background/50 backdrop-blur-sm shrink-0">
               <div className="space-y-3">
-                {(isAiLoading || aiSuggestions.length > 0) && (
-                    <div className="p-3 rounded-lg border border-border/50 bg-background/50">
-                        <h4 className="text-sm font-semibold mb-2 flex items-center gap-2 text-accent"><Sparkles className="w-4 h-4"/> AI Suggestions</h4>
-                        {isAiLoading && <div className="flex items-center text-sm text-muted-foreground p-2"><Loader2 className="mr-2 h-4 w-4 animate-spin"/>Generating...</div>}
-                        <div className="flex flex-wrap gap-2">
-                        {aiSuggestions.map((s, i) => (
-                            <Button key={i} variant="outline" size="sm" onClick={() => setReply(s)} className="bg-secondary/50 hover:bg-secondary">{s}</Button>
-                        ))}
-                        </div>
-                    </div>
-                )}
                 <form onSubmit={handleReply} className="relative">
                     <Textarea 
                         value={reply} 
@@ -584,8 +563,8 @@ function AdminDashboard() {
                         maxLength={500}
                     />
                      <div className="absolute bottom-3 right-3 flex items-center gap-2">
-                        <Button type="button" variant="ghost" size="icon" onClick={handleGetSuggestions} disabled={isAiLoading || messages.filter(m=>m.sender==='user').length === 0} title="Get AI Suggestions">
-                           <Sparkles className="text-accent"/>
+                        <Button type="button" variant="ghost" size="icon" onClick={handleEnhanceReply} disabled={isAiLoading || !reply.trim()} title="Enhance with AI">
+                           {isAiLoading ? <Loader2 className="animate-spin" /> : <Wand2 className="text-accent"/>}
                         </Button>
                         <Button type="submit" disabled={!reply.trim()} title="Send Reply">
                             <SendHorizontal />
