@@ -214,8 +214,8 @@ export default function ChatPage() {
                           size="icon"
                           variant="ghost"
                           className={cn(
-                              'absolute -top-4 h-8 w-8 rounded-full bg-background/50 backdrop-blur-sm z-10',
-                               msg.sender === 'user' ? 'left-0' : 'right-0'
+                              'absolute h-8 w-8 rounded-full bg-background/50 backdrop-blur-sm z-10',
+                               msg.sender === 'user' ? 'left-0 -top-4' : 'right-0 -top-4'
                           )}
                            onClick={(e) => {
                               e.stopPropagation();
@@ -254,7 +254,7 @@ export default function ChatPage() {
           ))}
         </div>
       </ScrollArea>
-      <footer className="p-4 border-t shrink-0 border-accent/20 bg-background/50 backdrop-blur-sm z-10">
+      <footer className="pt-4 px-4 pb-safe-or-4 border-t shrink-0 border-accent/20 bg-background/50 backdrop-blur-sm z-10">
         <form onSubmit={handleSendMessage} className="flex items-end gap-3 max-w-4xl mx-auto">
           <Textarea
             ref={textareaRef}
